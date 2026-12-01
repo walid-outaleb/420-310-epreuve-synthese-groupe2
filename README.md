@@ -158,3 +158,44 @@ avant d'utiliser cette règle pour le changement d'équipement en jeu.
 La question de savoir si les objets initiaux sont déjà équipés et comment ils
 sont comptés dans l'inventaire reste à clarifier. Ce module ne gère pas encore
 l'inventaire ni la création du héros par API (#9).
+
+**10. Créer un héros**
+
+Créer d'abord un joueur avec `POST /players` et récupérer son identifiant.
+Envoyer ensuite `POST /players/{playerId}/heroes` avec le type de contenu
+`application/json` et le corps suivant :
+
+```json
+{
+  "name": "Ada du Nord",
+  "species": "DWARF",
+  "heroClass": "WARRIOR",
+  "abilityScores": {
+    "strength": 10, "dexterity": 10, "constitution": 16,
+    "intelligence": 10, "wisdom": 10, "charisma": 10
+  }
+}
+```
+
+Espèces acceptées : `HUMAN`, `ELF`, `DWARF`, `ORC`. Classes acceptées :
+`WARRIOR`, `RANGER`, `MAGE`, `CLERIC`. Toutes les valeurs de caractéristiques
+sont requises et doivent être des entiers de 3 à 18 avant ajustement.
+Le serveur calcule les caractéristiques finales, les PV et la magie, le niveau,
+l'XP et l'équipement initial. Le nom comporte 2 à 30 lettres ou espaces
+(sans espace initial ou final) et est unique dans tout le système. Provisoirement,
+la casse et les espaces intérieurs sont significatifs ; les accents sont acceptés
+et les formes Unicode équivalentes sont normalisées en NFC. À confirmer avec le client.
+
+Réponse `201 Created` avec un en-tête `Location: /players/{playerId}/heroes/{heroId}`
+et un objet JSON contenant `id`, `playerId`, `name`, `species`, `heroClass`,
+`abilityScores` (finales), `level`, `xp`, `health`, `maxHealth`, `magic`,
+`maxMagic` et `equipment`. La consultation de cette adresse sera ajoutée par #12.
+Les erreurs de création ont le format `{"error":"...","description":"..."}` :
+
+- `400 INVALID_REQUEST` : identifiant, corps ou règle de création invalide.
+- `404 PLAYER_NOT_FOUND` : le joueur n'existe pas.
+- `409 HERO_NAME_TAKEN` : nom déjà attribué, même à un autre joueur.
+
+Le héros est conservé en mémoire. L'identifiant de joueur n'est pas une
+preuve d'authentification : cette route est provisoire en attendant J2 (#14),
+qui devra imposer l'identité du joueur connecté. Ne pas exposer l'API sans ce contrôle.

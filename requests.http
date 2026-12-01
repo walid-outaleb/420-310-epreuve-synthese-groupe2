@@ -54,3 +54,33 @@ POST http://localhost:8080/players
 Content-Type: application/json
 
 {invalid
+
+### Créer un héros (#9) — créer d'abord un joueur et remplacer l'identifiant. Attendu : 201 + Location + héros.
+POST http://localhost:8080/players/00000000-0000-0000-0000-000000000000/heroes
+Content-Type: application/json
+
+{
+  "name": "Ada du Nord",
+  "species": "DWARF",
+  "heroClass": "WARRIOR",
+  "abilityScores": {
+    "strength": 10, "dexterity": 10, "constitution": 16,
+    "intelligence": 10, "wisdom": 10, "charisma": 10
+  }
+}
+
+### Rejouer la création avec le même nom (même si le joueur change) — attendu : 409 HERO_NAME_TAKEN.
+
+### Nom invalide — remplacer l'identifiant par celui d'un joueur existant : 400 INVALID_REQUEST.
+POST http://localhost:8080/players/00000000-0000-0000-0000-000000000000/heroes
+Content-Type: application/json
+
+{
+  "name": "Ada2",
+  "species": "DWARF",
+  "heroClass": "WARRIOR",
+  "abilityScores": {
+    "strength": 10, "dexterity": 10, "constitution": 16,
+    "intelligence": 10, "wisdom": 10, "charisma": 10
+  }
+}
