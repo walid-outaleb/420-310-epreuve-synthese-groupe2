@@ -5,6 +5,8 @@ import com.cegepmv.game.player.domain.DuplicateEmailException;
 import com.cegepmv.game.player.domain.DuplicatePseudonymException;
 import com.cegepmv.game.player.domain.PasswordTooShortException;
 import com.cegepmv.game.player.domain.Player;
+import com.cegepmv.game.session.api.PlayerAccess;
+import com.cegepmv.game.session.api.AccessViolation;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -14,6 +16,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
 import java.util.Map;
 import java.util.UUID;
@@ -48,7 +51,7 @@ public class PlayerResource {
 
     @GET
     @Path("/{id}")
-    public Response get(@PathParam("id") String rawId) {
+    public Response get(@PathParam("id") String rawId, @Context SecurityContext securityContext) {
         UUID id;
         try {
             id = UUID.fromString(rawId);
@@ -58,9 +61,16 @@ public class PlayerResource {
         } catch (IllegalArgumentException exception) {
             return error(400, "INVALID_REQUEST", "Identifiant de joueur invalide.");
         }
-        return players.find(id)
-                .map(playerId -> Response.ok(Map.of("id", playerId.toString())).build())
-                .orElseGet(() -> error(404, "PLAYER_NOT_FOUND", "Joueur introuvable."));
+        try {
+            UUID requester = PlayerAccess.requireAuthenticated(securityContext);
+            if (players.find(id).isEmpty()) {
+                return error(404, "PLAYER_NOT_FOUND", "Joueur introuvable.");
+            }
+            PlayerAccess.requireOwner(requester, id);
+            return Response.ok(Map.of("id", id.toString())).build();
+        } catch (AccessViolation exception) {
+            return exception.response();
+        }
     }
 
     private static Response error(int status, String code, String description) {

@@ -13,6 +13,7 @@ import com.cegepmv.game.hero.application.CreateHeroUseCase;
 import com.cegepmv.game.hero.infrastructure.InMemoryHeroRepository;
 import com.cegepmv.game.player.application.PlayerUseCases;
 import com.cegepmv.game.player.infrastructure.InMemoryPlayerRepository;
+import com.cegepmv.game.session.api.PlayerSecurityContext;
 import jakarta.json.Json;
 import jakarta.json.bind.JsonbBuilder;
 import jakarta.ws.rs.core.Response;
@@ -47,9 +48,23 @@ class PlayerResourceTest {
             }
             assertFalse(json.contains("example-password"));
             assertFalse(json.contains("fake-hash"));
-            try (Response loaded = resource.get(body.id)) {
+            try (Response loaded = resource.get(body.id, new PlayerSecurityContext(UUID.fromString(body.id), false))) {
                 assertEquals(200, loaded.getStatus());
                 assertEquals(Map.of("id", body.id), loaded.getEntity());
+            }
+        }
+    }
+
+    @Test
+    void profileRequiresAuthenticationAndMatchingAccount() {
+        try (Response first = create(VALID);
+             Response second = create(VALID.replace("Ada_1", "Other").replace("ada@example.test", "other@example.test"))) {
+            String firstId = ((PlayerResponse) first.getEntity()).id;
+            UUID secondId = UUID.fromString(((PlayerResponse) second.getEntity()).id);
+            try (Response noSession = resource.get(firstId, null);
+                 Response forbidden = resource.get(firstId, new PlayerSecurityContext(secondId, false))) {
+                assertError(401, "NOT_AUTHENTICATED", noSession);
+                assertError(403, "FORBIDDEN", forbidden);
             }
         }
     }
