@@ -12,6 +12,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Set;
 import org.glassfish.grizzly.http.server.HttpServer;
 import org.glassfish.jersey.grizzly2.httpserver.GrizzlyHttpServerFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -40,7 +41,13 @@ class SessionHttpTest {
     void registerLoginAndUseBearerAcrossModules() throws Exception {
         var account = HttpTestAccounts.register(CLIENT, playersUri);
         String token = HttpTestAccounts.login(CLIENT, playersUri, account.email().toUpperCase(Locale.ROOT));
-        assertEquals(200, get(account.location(), "Bearer " + token).statusCode());
+        var profileResponse = get(account.location(), "Bearer " + token);
+        assertEquals(200, profileResponse.statusCode());
+        var profile = HttpTestAccounts.json(profileResponse.body());
+        assertEquals(Set.of("id", "pseudonym", "email"), profile.keySet());
+        assertEquals(account.id(), profile.getString("id"));
+        assertEquals(account.pseudonym(), profile.getString("pseudonym"));
+        assertEquals(account.email(), profile.getString("email"));
         HttpResponse<String> lobby = CLIENT.send(HttpRequest.newBuilder(playersUri.resolve("/lobbies"))
                 .header("Authorization", "Bearer " + token).POST(HttpRequest.BodyPublishers.noBody()).build(),
                 HttpResponse.BodyHandlers.ofString());

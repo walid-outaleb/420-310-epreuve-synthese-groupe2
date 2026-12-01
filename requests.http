@@ -68,9 +68,20 @@ Content-Type: application/json
 ### J2 — Sans jeton : 401 NOT_AUTHENTICATED.
 GET http://localhost:8080/lobbies
 
-### Consulter le joueur : remplacer l'identifiant par celui de Location
+### J3 — Consulter son profil : 200 + id, pseudonym, email
 GET http://localhost:8080/players/{{playerId}}
 Authorization: Bearer {{token}}
+
+### J3 — Compte d'un autre joueur : 403 FORBIDDEN
+GET http://localhost:8080/players/{{otherPlayerId}}
+Authorization: Bearer {{token}}
+
+### J3 — Compte inexistant : 404 PLAYER_NOT_FOUND
+GET http://localhost:8080/players/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### J3 — Sans jeton : 401 NOT_AUTHENTICATED
+GET http://localhost:8080/players/{{playerId}}
 
 ### Identifiant mal formé — attendu : 400
 GET http://localhost:8080/players/invalide

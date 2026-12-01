@@ -110,7 +110,7 @@ Pour créer un compte joueur, envoyer `POST /players` avec un corps JSON
 contenant `pseudonym`, `email` et `password` (voir section 12). La réponse
 `201 Created` contient son adresse dans l'en-tête `Location` et les champs
 `id`, `pseudonym` et `email`. La consultation par `GET /players/{id}` exige un jeton Bearer (section 13)
-et retourne seulement son `id` en attendant J3. Un identifiant mal formé
+et retourne `id`, `pseudonym` et `email` au propriétaire (section 14). Un identifiant mal formé
 retourne `400`, un autre compte existant `403` et un joueur inconnu `404`.
 
 **8. Caractéristiques et espèces des héros**
@@ -259,9 +259,8 @@ Le dépôt en mémoire ne conserve que le hachage du mot de passe. Maven doit
 pouvoir télécharger cette nouvelle dépendance lors du premier build.
 
 Le joueur peut créer puis consulter ses héros avec l'identifiant de compte.
-L'authentification Bearer est décrite à la section 13. Le profil complet
-reste dans J3 (#15) ; `GET /players/{id}` ne révèle encore que l'identifiant
-au propriétaire authentifié. Ne pas exposer l'API sans transport sécurisé.
+L'authentification Bearer est décrite à la section 13 et la consultation du
+profil à la section 14. Ne pas exposer l'API sans transport sécurisé.
 
 **13. Se connecter (J2)**
 
@@ -296,3 +295,15 @@ Le serveur écoute par défaut sur l'interface locale. Ne pas commiter de jetons
 Ne jamais transmettre de vrais mots de passe ou de jetons hors d'une connexion
 sécurisée. Un environnement public nécessite HTTPS, une limite de tentatives
 et une politique de durée de vie de session.
+
+**14. Consulter son profil (J3)**
+
+Après connexion, envoyer `GET /players/{playerId}` avec l'en-tête
+`Authorization: Bearer <jeton>`. Le propriétaire reçoit `200 OK` et uniquement
+les champs `id`, `pseudonym` et `email`. Le mot de passe et son hachage
+ne sont jamais renvoyés. La réponse n'est pas mise en cache (`Cache-Control: no-store`).
+
+- `400 INVALID_REQUEST` : identifiant mal formé.
+- `401 NOT_AUTHENTICATED` : jeton absent ou invalide.
+- `403 FORBIDDEN` : compte existant appartenant à un autre joueur.
+- `404 PLAYER_NOT_FOUND` : compte inexistant.

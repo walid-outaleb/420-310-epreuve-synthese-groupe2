@@ -35,7 +35,7 @@ class PlayerUseCasesTest {
         assertArrayEquals(new char[password.length], password);
         assertEquals(player, repository.findById(player.id()).orElseThrow());
         assertEquals(player, repository.findByEmail(new EmailAddress("walid@EXAMPLE.TEST")).orElseThrow());
-        assertEquals(player.id(), useCases.find(player.id()).orElseThrow());
+        assertEquals(player, useCases.find(player.id()).orElseThrow());
         assertFalse(player.toString().contains(player.passwordHash()));
     }
 
