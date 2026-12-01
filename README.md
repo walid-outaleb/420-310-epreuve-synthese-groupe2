@@ -106,12 +106,13 @@ mvn exec:java  # démarre l'API sur http://localhost:8080
 Le stockage est en mémoire : les données disparaissent lorsque le serveur s'arrête.
 Les exemples de requêtes sont dans `requests.http`.
 
-Pour créer un joueur, envoyer `POST /players` sans corps. La réponse `201 Created`
-contient son adresse dans l'en-tête `Location`. Consulter cette adresse avec `GET` :
-la réponse contient un objet JSON avec son `id`. Un identifiant mal formé retourne
-`400`, et un joueur inconnu retourne `404`. Le joueur est représenté par son seul
-identifiant pour l'instant ; les autres champs restent à définir avec l'équipe.
-Cet identifiant ne constitue pas une authentification.
+Pour créer un compte joueur, envoyer `POST /players` avec un corps JSON
+contenant `pseudonym`, `email` et `password` (voir section 12). La réponse
+`201 Created` contient son adresse dans l'en-tête `Location` et les champs
+`id`, `pseudonym` et `email`. La consultation provisoire par `GET` retourne
+seulement son `id` en attendant J2 et J3. Un identifiant mal formé retourne
+`400`, et un joueur inconnu retourne `404`. Cet identifiant ne constitue pas
+une authentification.
 
 **8. Caractéristiques et espèces des héros**
 
@@ -224,3 +225,40 @@ l'authentification du joueur connecté, qui reste à intégrer dans #14.
 La sélection de héros dans les lobbys reste dans #20 : le dépôt partagé
 `HeroRepository` expose `findById` et `findByPlayerId` ; le futur adaptateur
 `HeroGateway` pourra s'appuyer sur le même dépôt dans `ApplicationContext`.
+
+**12. Créer un compte joueur (J1)**
+
+Envoyer `POST /players` avec `Content-Type: application/json` :
+
+```json
+{
+  "pseudonym": "joueur_1",
+  "email": "joueur1@example.test",
+  "password": "example-password"
+}
+```
+
+La réponse `201 Created` contient `Location: /players/{id}` et les champs
+`id`, `pseudonym` et `email` (jamais le mot de passe ni son hachage).
+Le pseudonyme comporte 3 à 20 lettres, chiffres ou caractères `_`. Le courriel
+doit avoir une syntaxe valide ; le pseudonyme et le courriel sont uniques
+sans tenir compte de la casse. Le mot de passe contient au moins huit caractères.
+
+Les erreurs ont le format `{"error":"...","description":"..."}` :
+
+- `400 INVALID_REQUEST` : champ manquant, type invalide, pseudonyme ou courriel invalide.
+- `409 PSEUDONYM_TAKEN` : pseudonyme déjà utilisé.
+- `409 EMAIL_TAKEN` : courriel déjà utilisé.
+- `422 PASSWORD_TOO_SHORT` : mot de passe trop court.
+
+Le domaine dépend du port `PasswordHasher`. L'implémentation d'infrastructure
+utilise Argon2id via `de.mkammerer:argon2-jvm:2.12`, avec sel aléatoire et
+les paramètres 19 Mio, 2 itérations, 1 degré de parallélisme (référence OWASP :
+https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+Le dépôt en mémoire ne conserve que le hachage du mot de passe. Maven doit
+pouvoir télécharger cette nouvelle dépendance lors du premier build.
+
+Le joueur peut créer puis consulter ses héros avec l'identifiant de compte.
+L'authentification Bearer et la consultation sécurisée du profil restent dans
+J2 (#14) et J3 (#15) ; le `GET /players/{id}` provisoire ne révèle pas le courriel.
+Ne pas exposer l'API sans authentification et transport sécurisé.

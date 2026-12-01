@@ -40,8 +40,37 @@ Player: joueur2
 DELETE http://localhost:8080/lobbies/00000000-0000-0000-0000-000000000000/players/joueur2
 Player: akli2006
 
-### Création d'un joueur — attendu : 201 et Location: /players/{id}
+### Création d'un compte joueur (J1) — attendu : 201 et Location: /players/{id}
 POST http://localhost:8080/players
+Content-Type: application/json
+
+{
+  "pseudonym": "joueur_1",
+  "email": "joueur1@example.test",
+  "password": "example-password"
+}
+
+### Rejouer la création avec le même pseudonyme — attendu : 409 PSEUDONYM_TAKEN.
+
+### Courriel déjà utilisé (après la requête précédente) — attendu : 409 EMAIL_TAKEN.
+POST http://localhost:8080/players
+Content-Type: application/json
+
+{
+  "pseudonym": "joueur_2",
+  "email": "JOUEUR1@example.test",
+  "password": "example-password"
+}
+
+### Mot de passe trop court — attendu : 422 PASSWORD_TOO_SHORT.
+POST http://localhost:8080/players
+Content-Type: application/json
+
+{
+  "pseudonym": "joueur_2",
+  "email": "joueur2@example.test",
+  "password": "1234567"
+}
 
 ### Consulter le joueur : remplacer l'identifiant par celui de Location
 GET http://localhost:8080/players/00000000-0000-0000-0000-000000000000
@@ -49,7 +78,7 @@ GET http://localhost:8080/players/00000000-0000-0000-0000-000000000000
 ### Identifiant mal formé — attendu : 400
 GET http://localhost:8080/players/invalide
 
-### Un corps non vide est refusé — attendu : 400
+### Corps JSON mal formé — attendu : 400 INVALID_REQUEST
 POST http://localhost:8080/players
 Content-Type: application/json
 

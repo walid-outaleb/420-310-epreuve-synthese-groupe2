@@ -23,6 +23,11 @@
     </dependencyManagement>
 
     <dependencies>
+        <dependency>
+            <groupId>de.mkammerer</groupId>
+            <artifactId>argon2-jvm</artifactId>
+            <version>2.12</version>
+        </dependency>
         <!-- Serveur HTTP + REST (utilisé seulement par les couches api/ et config/) -->
         <dependency>
             <groupId>org.glassfish.jersey.containers</groupId>

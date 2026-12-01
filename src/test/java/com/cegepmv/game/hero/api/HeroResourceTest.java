@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.cegepmv.game.config.ApplicationContext;
+import com.cegepmv.game.player.FakePasswordHasher;
 import com.cegepmv.game.player.api.PlayerResource;
 import jakarta.json.bind.JsonbBuilder;
 import jakarta.json.Json;
@@ -25,7 +26,7 @@ class HeroResourceTest {
             {"name":"Lina","species":"ELF","heroClass":"MAGE",
              "abilityScores":{"strength":10,"dexterity":18,"constitution":10,"intelligence":10,"wisdom":10,"charisma":10}}
             """;
-    private final ResourceConfig config = ApplicationContext.createResourceConfig();
+    private final ResourceConfig config = ApplicationContext.createResourceConfig(new FakePasswordHasher());
     private final PlayerResource players = resource(PlayerResource.class);
     private final HeroResource heroes = resource(HeroResource.class);
 
@@ -165,7 +166,11 @@ class HeroResourceTest {
     }
 
     private String createPlayer() {
-        try (Response response = players.create(null, uriInfo("/players"))) {
+        String suffix = UUID.randomUUID().toString().replace("-", "");
+        String body = """
+                {"pseudonym":"p_%s","email":"%s@example.test","password":"example-password"}
+                """.formatted(suffix.substring(0, 16), suffix);
+        try (Response response = players.create(body, uriInfo("/players"))) {
             assertEquals(201, response.getStatus());
             return response.getLocation().getPath().substring("/players/".length());
         }

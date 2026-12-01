@@ -127,8 +127,13 @@ class HeroHttpTest {
     }
 
     private URI createPlayer() throws Exception {
+        String suffix = UUID.randomUUID().toString().replace("-", "");
+        String account = """
+                {"pseudonym":"p_%s","email":"%s@example.test","password":"example-password"}
+                """.formatted(suffix.substring(0, 16), suffix);
         HttpResponse<String> response = CLIENT.send(HttpRequest.newBuilder(playersUri).timeout(Duration.ofSeconds(5))
-                .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(account)).build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(201, response.statusCode());
         return URI.create(response.headers().firstValue("Location").orElseThrow());
     }

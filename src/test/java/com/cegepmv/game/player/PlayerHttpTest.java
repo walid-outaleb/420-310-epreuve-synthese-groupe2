@@ -3,11 +3,15 @@ package com.cegepmv.game.player;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.cegepmv.game.config.ApplicationContext;
+import jakarta.json.Json;
+import jakarta.json.JsonObject;
+import java.io.StringReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.UUID;
+import java.util.Set;
 import java.time.Duration;
 import org.glassfish.grizzly.http.server.HttpServer;
 import org.glassfish.jersey.grizzly2.httpserver.GrizzlyHttpServerFactory;
@@ -39,12 +43,15 @@ class PlayerHttpTest {
         HttpResponse<String> second = createPlayer();
         assertEquals(201, first.statusCode());
         assertEquals(201, second.statusCode());
+        JsonObject firstBody = json(first.body());
+        assertEquals(Set.of("id", "pseudonym", "email"), firstBody.keySet());
         URI firstLocation = URI.create(first.headers().firstValue("Location").orElseThrow());
         URI secondLocation = URI.create(second.headers().firstValue("Location").orElseThrow());
         assertNotEquals(firstLocation, secondLocation);
         assertTrue(firstLocation.getPath().startsWith("/players/"));
         String id = firstLocation.getPath().substring("/players/".length());
         UUID.fromString(id);
+        assertEquals(id, firstBody.getString("id"));
         HttpResponse<String> loaded = get(firstLocation);
         assertEquals(200, loaded.statusCode());
         assertTrue(loaded.body().contains(id));
@@ -69,20 +76,56 @@ class PlayerHttpTest {
     }
 
     @Test
-    void unexpectedCreationBodyIsRejected() throws Exception {
+    void malformedCreationBodyIsRejected() throws Exception {
         HttpRequest request = HttpRequest.newBuilder(playersUri).timeout(Duration.ofSeconds(5))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString("{invalid"))
                 .build();
         HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
         assertEquals(400, response.statusCode());
-        assertFalse(response.body().isBlank());
+        assertEquals("INVALID_REQUEST", json(response.body()).getString("error"));
     }
 
     private static HttpResponse<String> createPlayer() throws Exception {
+        String suffix = UUID.randomUUID().toString().replace("-", "");
+        return createPlayer("p_" + suffix.substring(0, 16), suffix + "@example.test", "example-password");
+    }
+
+    private static HttpResponse<String> createPlayer(String pseudonym, String email, String password) throws Exception {
+        String body = Json.createObjectBuilder().add("pseudonym", pseudonym).add("email", email)
+                .add("password", password).build().toString();
         HttpRequest request = HttpRequest.newBuilder(playersUri).timeout(Duration.ofSeconds(5))
-                .POST(HttpRequest.BodyPublishers.noBody()).build();
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
         return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void duplicatePseudonymAndEmailAreCaseInsensitive() throws Exception {
+        assertEquals(201, createPlayer("Ada_1", "ada1@example.test", "example-password").statusCode());
+        HttpResponse<String> duplicateName = createPlayer("ADA_1", "other1@example.test", "example-password");
+        assertEquals(409, duplicateName.statusCode());
+        assertEquals("PSEUDONYM_TAKEN", json(duplicateName.body()).getString("error"));
+        HttpResponse<String> duplicateEmail = createPlayer("Other1", "ADA1@EXAMPLE.TEST", "example-password");
+        assertEquals(409, duplicateEmail.statusCode());
+        assertEquals("EMAIL_TAKEN", json(duplicateEmail.body()).getString("error"));
+    }
+
+    @Test
+    void validatesPasswordAndAccountFields() throws Exception {
+        HttpResponse<String> shortPassword = createPlayer("Test_1", "test1@example.test", "1234567");
+        assertEquals(422, shortPassword.statusCode());
+        assertEquals("PASSWORD_TOO_SHORT", json(shortPassword.body()).getString("error"));
+        HttpResponse<String> invalidEmail = createPlayer("Test_1", "bad-email", "example-password");
+        assertEquals(400, invalidEmail.statusCode());
+        assertEquals("INVALID_REQUEST", json(invalidEmail.body()).getString("error"));
+        assertEquals(201, createPlayer("Test_1", "test1@example.test", "example-password").statusCode());
+    }
+
+    private static JsonObject json(String body) {
+        try (var reader = Json.createReader(new StringReader(body))) {
+            return reader.readObject();
+        }
     }
 
     private static HttpResponse<String> get(URI uri) throws Exception {
