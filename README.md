@@ -135,3 +135,26 @@ peut descendre à 2 après sa pénalité ; un dépassement de 20 est refusé plu
 que plafonné (aucun des bonus actuels ne permet de dépasser 20 à partir de 18).
 Les tests du domaine couvrent les quatre espèces, les bornes et les modificateurs.
 La route de création des héros relève des issues #9 et #12.
+
+**9. Classes et statistiques initiales des héros**
+
+| Classe | PV de base | Magie maximale | Arme initiale | Armure initiale |
+|---|---:|---:|---|---|
+| Guerrier | 12 | 0 | Épée longue | Mailles |
+| Rôdeur | 10 | 0 | Arc | Cuir |
+| Mage | 6 | 10 | Bâton | Aucune |
+| Clerc | 10 | 8 | Masse | Mailles |
+
+`HeroClass.initialStatistics(AbilityScores)` calcule les PV maximum au
+niveau 1 : `max(1, PV de base + modificateur de Constitution)`. La Constitution
+utilisée est celle obtenue après l'ajustement d'espèce. Les PV et la magie
+actuels commencent à leur maximum, avec un niveau de 1 et 0 XP.
+
+`EquipmentRestrictions` représente les armes et armures autorisées et
+valide un choix d'équipement. **Provisoirement**, seules les combinaisons
+initiales explicitement connues sont autorisées. La liste complète des armes
+et armures permises par classe doit être confirmée avec le document du client
+avant d'utiliser cette règle pour le changement d'équipement en jeu.
+La question de savoir si les objets initiaux sont déjà équipés et comment ils
+sont comptés dans l'inventaire reste à clarifier. Ce module ne gère pas encore
+l'inventaire ni la création du héros par API (#9).
