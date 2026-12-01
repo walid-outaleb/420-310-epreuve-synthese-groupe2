@@ -84,3 +84,15 @@ Content-Type: application/json
     "intelligence": 10, "wisdom": 10, "charisma": 10
   }
 }
+
+### Consulter les héros d'un joueur existant — remplacer l'identifiant ; attendu : 200 et [] ou les héros créés.
+GET http://localhost:8080/players/00000000-0000-0000-0000-000000000000/heroes
+
+### Consulter un héros — remplacer l'identifiant du joueur et celui du héros par les valeurs reçues lors de sa création.
+GET http://localhost:8080/players/00000000-0000-0000-0000-000000000000/heroes/00000000-0000-0000-0000-000000000000
+
+### Héros inexistant (joueur existant) — attendu : 404 HERO_NOT_FOUND.
+GET http://localhost:8080/players/00000000-0000-0000-0000-000000000000/heroes/00000000-0000-0000-0000-000000000000
+
+### Identifiant de joueur invalide — attendu : 400 INVALID_REQUEST.
+GET http://localhost:8080/players/invalide/heroes

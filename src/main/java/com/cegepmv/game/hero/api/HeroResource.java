@@ -1,10 +1,14 @@
 package com.cegepmv.game.hero.api;
 
 import com.cegepmv.game.hero.application.CreateHeroUseCase;
+import com.cegepmv.game.hero.application.GetHeroUseCase;
+import com.cegepmv.game.hero.application.HeroNotFoundException;
+import com.cegepmv.game.hero.application.ListPlayerHeroesUseCase;
 import com.cegepmv.game.hero.application.PlayerNotFoundException;
 import com.cegepmv.game.hero.domain.DuplicateHeroNameException;
 import com.cegepmv.game.hero.domain.Hero;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -20,16 +24,20 @@ import java.util.UUID;
 @Produces(MediaType.APPLICATION_JSON)
 public class HeroResource {
     private final CreateHeroUseCase createHero;
+    private final ListPlayerHeroesUseCase listHeroes;
+    private final GetHeroUseCase getHero;
 
-    public HeroResource(CreateHeroUseCase createHero) {
+    public HeroResource(CreateHeroUseCase createHero, ListPlayerHeroesUseCase listHeroes, GetHeroUseCase getHero) {
         this.createHero = createHero;
+        this.listHeroes = listHeroes;
+        this.getHero = getHero;
     }
 
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     public Response create(@PathParam("playerId") String rawPlayerId, String body, @Context UriInfo uriInfo) {
         try {
-            UUID playerId = parsePlayerId(rawPlayerId);
+            UUID playerId = parseId(rawPlayerId, "joueur");
             Hero hero = createHero.execute(CreateHeroRequest.parse(playerId, body));
             return Response.created(uriInfo.getAbsolutePathBuilder().path(hero.id().toString()).build())
                     .entity(HeroResponse.from(hero)).build();
@@ -42,16 +50,48 @@ public class HeroResource {
         }
     }
 
-    private static UUID parsePlayerId(String value) {
+    @GET
+    public Response list(@PathParam("playerId") String rawPlayerId) {
+        try {
+            UUID playerId = parseId(rawPlayerId, "joueur");
+            return Response.ok(listHeroes.execute(playerId).stream().map(HeroResponse::from).toList()).build();
+        } catch (PlayerNotFoundException exception) {
+            return error(404, "PLAYER_NOT_FOUND", exception.getMessage());
+        } catch (IllegalArgumentException exception) {
+            return error(400, "INVALID_REQUEST", exception.getMessage());
+        }
+    }
+
+    @GET
+    @Path("/{heroId}")
+    public Response get(@PathParam("playerId") String rawPlayerId, @PathParam("heroId") String rawHeroId) {
+        try {
+            UUID playerId = parseId(rawPlayerId, "joueur");
+            UUID heroId = parseId(rawHeroId, "héros");
+            return Response.ok(HeroResponse.from(getHero.execute(playerId, heroId))).build();
+        } catch (PlayerNotFoundException exception) {
+            return error(404, "PLAYER_NOT_FOUND", exception.getMessage());
+        } catch (HeroNotFoundException exception) {
+            return error(404, "HERO_NOT_FOUND", exception.getMessage());
+        } catch (IllegalArgumentException exception) {
+            return error(400, "INVALID_REQUEST", exception.getMessage());
+        }
+    }
+
+    private static UUID parseId(String value, String entity) {
+        String message = "Identifiant de " + entity + " invalide.";
+        if (value == null) {
+            throw new IllegalArgumentException(message);
+        }
         try {
             UUID id = UUID.fromString(value);
             if (id.toString().equalsIgnoreCase(value)) {
                 return id;
             }
         } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException("Identifiant de joueur invalide.");
+            throw new IllegalArgumentException(message);
         }
-        throw new IllegalArgumentException("Identifiant de joueur invalide.");
+        throw new IllegalArgumentException(message);
     }
 
     private static Response error(int status, String code, String description) {

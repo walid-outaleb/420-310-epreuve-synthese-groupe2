@@ -7,12 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.cegepmv.game.config.ApplicationContext;
 import com.cegepmv.game.player.api.PlayerResource;
 import jakarta.json.bind.JsonbBuilder;
+import jakarta.json.Json;
+import jakarta.json.JsonObject;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriBuilder;
 import jakarta.ws.rs.core.UriInfo;
 import org.glassfish.jersey.server.ResourceConfig;
 import org.junit.jupiter.api.Test;
 import java.lang.reflect.Proxy;
+import java.io.StringReader;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -77,6 +81,86 @@ class HeroResourceTest {
             assertError(400, "INVALID_REQUEST", invalidName);
             assertError(400, "INVALID_REQUEST", invalidScores);
             assertEquals(201, valid.getStatus());
+        }
+    }
+
+    @Test
+    void listsAnEmptyArrayForPlayerWithoutHeroes() throws Exception {
+        String owner = createPlayer();
+        try (Response response = heroes.list(owner); var jsonb = JsonbBuilder.create()) {
+            assertEquals(200, response.getStatus());
+            assertEquals(List.of(), response.getEntity());
+            assertEquals("[]", jsonb.toJson(response.getEntity()));
+        }
+    }
+
+    @Test
+    void listsOnlyTheOwnersHeroesAndReturnsTheCreatedRepresentation() throws Exception {
+        String owner = createPlayer();
+        String other = createPlayer();
+        try (Response first = create(owner, VALID);
+             Response second = create(owner, VALID.replace("Lina", "Ada"));
+             Response third = create(other, VALID.replace("Lina", "Mira"));
+             Response listed = heroes.list(owner);
+             var jsonb = JsonbBuilder.create()) {
+            assertEquals(201, first.getStatus());
+            assertEquals(201, second.getStatus());
+            assertEquals(201, third.getStatus());
+            assertEquals(200, listed.getStatus());
+            List<?> entries = (List<?>) listed.getEntity();
+            assertEquals(2, entries.size());
+            assertEquals(jsonObject(jsonb.toJson(first.getEntity())), jsonObject(jsonb.toJson(entries.get(0))));
+            assertEquals(jsonObject(jsonb.toJson(second.getEntity())), jsonObject(jsonb.toJson(entries.get(1))));
+        }
+    }
+
+    @Test
+    void readsCompleteIdenticalHeroRepeatedlyFromItsLocation() throws Exception {
+        String owner = createPlayer();
+        try (Response created = create(owner, VALID); var jsonb = JsonbBuilder.create()) {
+            String heroId = ((HeroResponse) created.getEntity()).id;
+            try (Response first = heroes.get(owner, heroId); Response second = heroes.get(owner, heroId)) {
+                assertEquals(200, first.getStatus());
+                assertEquals(200, second.getStatus());
+                JsonObject original = jsonObject(jsonb.toJson(created.getEntity()));
+                assertEquals(original, jsonObject(jsonb.toJson(first.getEntity())));
+                assertEquals(original, jsonObject(jsonb.toJson(second.getEntity())));
+            }
+        }
+    }
+
+    @Test
+    void queryErrorsAreStructuredAndIdsAreStrictlyValidated() {
+        String owner = createPlayer();
+        String unknown = UUID.randomUUID().toString();
+        try (Response listUnknown = heroes.list(unknown);
+             Response getUnknownPlayer = heroes.get(unknown, UUID.randomUUID().toString());
+             Response getUnknownHero = heroes.get(owner, UUID.randomUUID().toString());
+             Response invalidPlayer = heroes.list("not-a-uuid");
+             Response invalidHero = heroes.get(owner, "1-1-1-1-1")) {
+            assertError(404, "PLAYER_NOT_FOUND", listUnknown);
+            assertError(404, "PLAYER_NOT_FOUND", getUnknownPlayer);
+            assertError(404, "HERO_NOT_FOUND", getUnknownHero);
+            assertError(400, "INVALID_REQUEST", invalidPlayer);
+            assertError(400, "INVALID_REQUEST", invalidHero);
+        }
+    }
+
+    @Test
+    void hidesHeroWhenTheOwnerIdentifierDoesNotMatch() {
+        String owner = createPlayer();
+        String other = createPlayer();
+        try (Response created = create(owner, VALID)) {
+            String heroId = ((HeroResponse) created.getEntity()).id;
+            try (Response wrongOwner = heroes.get(other, heroId)) {
+                assertError(404, "HERO_NOT_FOUND", wrongOwner);
+            }
+        }
+    }
+
+    private JsonObject jsonObject(String json) {
+        try (var reader = Json.createReader(new StringReader(json))) {
+            return reader.readObject();
         }
     }
 

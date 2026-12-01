@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.cegepmv.game.config.ApplicationContext;
 import jakarta.json.Json;
+import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
 import java.io.StringReader;
 import java.net.URI;
@@ -67,6 +68,62 @@ class HeroHttpTest {
         assertEquals(400, invalid.statusCode());
         assertEquals("INVALID_REQUEST", json(invalid.body()).getString("error"));
         assertEquals(201, createHero(owner, HERO.replace("Ada", "Lina")).statusCode());
+    }
+
+    @Test
+    void listsEmptyAndPopulatedHeroesAndReadsLocationRepeatedly() throws Exception {
+        URI owner = createPlayer();
+        URI other = createPlayer();
+        URI collection = URI.create(owner + "/heroes");
+        HttpResponse<String> empty = get(collection);
+        assertEquals(200, empty.statusCode());
+        assertTrue(array(empty.body()).isEmpty());
+        HttpResponse<String> created = createHero(owner, HERO.replace("Ada", "Mira"));
+        assertEquals(201, created.statusCode());
+        assertEquals(201, createHero(other, HERO.replace("Ada", "Nora")).statusCode());
+        URI location = URI.create(created.headers().firstValue("Location").orElseThrow());
+        HttpResponse<String> listed = get(collection);
+        assertEquals(200, listed.statusCode());
+        assertEquals(1, array(listed.body()).size());
+        assertEquals(json(created.body()), array(listed.body()).getJsonObject(0));
+        for (int i = 0; i < 2; i++) {
+            HttpResponse<String> loaded = get(location);
+            assertEquals(200, loaded.statusCode());
+            assertEquals(json(created.body()), json(loaded.body()));
+        }
+    }
+
+    @Test
+    void queryErrorsIncludeUnknownPlayerUnknownHeroAndWrongOwner() throws Exception {
+        URI owner = createPlayer();
+        URI other = createPlayer();
+        URI unknown = playersUri.resolve("/players/" + UUID.randomUUID());
+        HttpResponse<String> unknownPlayer = get(URI.create(unknown + "/heroes"));
+        assertEquals(404, unknownPlayer.statusCode());
+        assertEquals("PLAYER_NOT_FOUND", json(unknownPlayer.body()).getString("error"));
+        HttpResponse<String> unknownHero = get(URI.create(owner + "/heroes/" + UUID.randomUUID()));
+        assertEquals(404, unknownHero.statusCode());
+        assertEquals("HERO_NOT_FOUND", json(unknownHero.body()).getString("error"));
+        HttpResponse<String> created = createHero(owner, HERO.replace("Ada", "Orla"));
+        assertEquals(201, created.statusCode());
+        String heroId = json(created.body()).getString("id");
+        HttpResponse<String> wrongOwner = get(URI.create(other + "/heroes/" + heroId));
+        assertEquals(404, wrongOwner.statusCode());
+        assertEquals("HERO_NOT_FOUND", json(wrongOwner.body()).getString("error"));
+        HttpResponse<String> badId = get(URI.create(owner + "/heroes/bad-id"));
+        assertEquals(400, badId.statusCode());
+        assertEquals("INVALID_REQUEST", json(badId.body()).getString("error"));
+    }
+
+    private HttpResponse<String> get(URI uri) throws Exception {
+        return CLIENT.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5)).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    private JsonArray array(String body) {
+        try (var reader = Json.createReader(new StringReader(body))) {
+            return reader.readArray();
+        }
     }
 
     private URI createPlayer() throws Exception {

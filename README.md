@@ -189,7 +189,7 @@ et les formes Unicode équivalentes sont normalisées en NFC. À confirmer avec 
 Réponse `201 Created` avec un en-tête `Location: /players/{playerId}/heroes/{heroId}`
 et un objet JSON contenant `id`, `playerId`, `name`, `species`, `heroClass`,
 `abilityScores` (finales), `level`, `xp`, `health`, `maxHealth`, `magic`,
-`maxMagic` et `equipment`. La consultation de cette adresse sera ajoutée par #12.
+`maxMagic` et `equipment`. La consultation de cette adresse est décrite à la section 11.
 Les erreurs de création ont le format `{"error":"...","description":"..."}` :
 
 - `400 INVALID_REQUEST` : identifiant, corps ou règle de création invalide.
@@ -199,3 +199,28 @@ Les erreurs de création ont le format `{"error":"...","description":"..."}` :
 Le héros est conservé en mémoire. L'identifiant de joueur n'est pas une
 preuve d'authentification : cette route est provisoire en attendant J2 (#14),
 qui devra imposer l'identité du joueur connecté. Ne pas exposer l'API sans ce contrôle.
+
+**11. Lister et consulter les héros**
+
+- `GET /players/{playerId}/heroes` retourne `200 OK` et un tableau des héros
+  appartenant au joueur, dans l'ordre de création. Un joueur existant sans
+  héros reçoit `[]`.
+- `GET /players/{playerId}/heroes/{heroId}` retourne `200 OK` et le héros
+  complet. L'adresse reçue dans `Location` après la création est utilisable.
+  La représentation est identique à celle de la création, y compris les PV,
+  la magie et l'équipement.
+
+Les deux routes lisent le même dépôt en mémoire que la création ; elles ne
+modifient pas les héros. Les réponses d'erreur ont le format
+`{"error":"...","description":"..."}` :
+
+- `400 INVALID_REQUEST` : identifiant de joueur ou de héros mal formé.
+- `404 PLAYER_NOT_FOUND` : le joueur n'existe pas.
+- `404 HERO_NOT_FOUND` : le héros n'existe pas pour le joueur indiqué.
+  Cela couvre aussi un identifiant de héros associé à un autre joueur.
+
+Le filtrage selon le propriétaire de la ressource ne remplace pas
+l'authentification du joueur connecté, qui reste à intégrer dans #14.
+La sélection de héros dans les lobbys reste dans #20 : le dépôt partagé
+`HeroRepository` expose `findById` et `findByPlayerId` ; le futur adaptateur
+`HeroGateway` pourra s'appuyer sur le même dépôt dans `ApplicationContext`.
