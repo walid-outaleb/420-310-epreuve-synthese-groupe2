@@ -7,7 +7,7 @@ Les membres sont désignés par A, B, C et D. Chaque tâche comprend les règles
 
 Les quatre sprints ci-dessous représentent un ordre de réalisation proposé. Leur durée doit être adaptée à l’échéance du cours.
 
-| Étape | mounir | walid | Akli | Personne D |
+| Étape | walid | walid | Akli | Akli |
 |---|---|---|---|---|
 | **Sprint 1 — Préparer une partie** | Création des joueurs et des héros : nom, unicité, caractéristiques et espèces. | Classes, calcul des PV et de la magie, équipement initial et restrictions par classe. | Création, entrée et sortie des lobbys, sélection des héros, limite de quatre joueurs et lancement de la partie. | Mise en place du dépôt, vérifications automatiques et structure du stockage en mémoire. Consultation de l’état des parties. |
 | **Sprint 2 — Jouer un premier combat** | Bestiaire, création des créatures et comportements automatiques du Gobelin, de l’Orc et du Troll. | Rencontres disponibles, démarrage du combat, initiative, rounds, participant actif et fin du tour. | Attaques, cibles valides, dégâts, critiques, défense et vérification de la fin du combat. | Inventaire, armes, armures, calcul de la CA, potions et changement d’arme. Intégration de ces actions au combat. |
@@ -113,14 +113,25 @@ la réponse contient un objet JSON avec son `id`. Un identifiant mal formé reto
 identifiant pour l'instant ; les autres champs restent à définir avec l'équipe.
 Cet identifiant ne constitue pas une authentification.
 
-**8. Caractéristiques et espèces : travail en cours**
+**8. Caractéristiques et espèces des héros**
 
-Le module `hero/domain` distingue les valeurs choisies de 3 à 18 des valeurs
-après les ajustements d'espèce. Les quatre espèces de la première version et le
-calcul des modificateurs sont couverts par des tests unitaires. Ces règles ne sont
-pas encore reliées à une route de création de héros.
+Le module `hero/domain` distingue les valeurs choisies (entre 3 et 18 inclus)
+des valeurs finales après les ajustements d'espèce. Les six caractéristiques
+sont la Force, la Dextérité, la Constitution, l'Intelligence, la Sagesse et le
+Charisme.
 
-À clarifier avec le client : la valeur minimale après une pénalité d'espèce et
-la manière de traiter un éventuel dépassement de 20. Avec les valeurs initiales
-et espèces actuellement prévues, les bonus atteignent au plus 20. Aucun minimum
-supplémentaire après ajustement n'a été fixé à ce stade.
+| Espèce | Ajustements |
+|---|---|
+| Humain | +1 aux six caractéristiques |
+| Elfe | +2 Dextérité, +1 Intelligence |
+| Nain | +2 Constitution, +1 Force |
+| Orc | +2 Force, +1 Constitution, -1 Intelligence |
+
+Une valeur finale supérieure à 20 est refusée. Le modificateur se calcule avec
+`Math.floorDiv(valeur - 10, 2)` : par exemple, 9 donne -1 et 7 donne -2.
+
+Décisions provisoires à confirmer avec le client : l'Intelligence d'un Orc
+peut descendre à 2 après sa pénalité ; un dépassement de 20 est refusé plutôt
+que plafonné (aucun des bonus actuels ne permet de dépasser 20 à partir de 18).
+Les tests du domaine couvrent les quatre espèces, les bornes et les modificateurs.
+La route de création des héros relève des issues #9 et #12.

@@ -1,6 +1,5 @@
 package com.cegepmv.game.hero.domain;
 
-/** Caractéristiques après application des ajustements d'espèce. */
 public record AbilityScores(
         int strength, int dexterity, int constitution,
         int intelligence, int wisdom, int charisma) {

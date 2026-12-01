@@ -1,6 +1,5 @@
 package com.cegepmv.game.hero.domain;
 
-/** Les valeurs choisies par le joueur, avant les ajustements d'espèce. */
 public record InitialAbilityScores(
         int strength, int dexterity, int constitution,
         int intelligence, int wisdom, int charisma) {
