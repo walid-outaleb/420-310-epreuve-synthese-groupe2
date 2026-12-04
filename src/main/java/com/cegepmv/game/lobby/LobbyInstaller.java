@@ -4,7 +4,7 @@ import com.cegepmv.game.lobby.api.LobbyExceptionMapper;
 import com.cegepmv.game.lobby.api.LobbyResource;
 import com.cegepmv.game.lobby.api.NotAuthenticatedExceptionMapper;
 import com.cegepmv.game.lobby.api.PlayerAuthentication;
-import com.cegepmv.game.lobby.api.PlayerHeaderAuthentication;
+import com.cegepmv.game.lobby.api.SecurityContextPlayerAuthentication;
 import com.cegepmv.game.lobby.application.CreateLobbyUseCase;
 import com.cegepmv.game.lobby.application.GetLobbyUseCase;
 import com.cegepmv.game.lobby.application.JoinLobbyUseCase;
@@ -16,7 +16,6 @@ import com.cegepmv.game.lobby.domain.LobbyRepository;
 import com.cegepmv.game.lobby.domain.PlayerGateway;
 import com.cegepmv.game.lobby.infrastructure.InMemoryLobbyRepository;
 import com.cegepmv.game.lobby.infrastructure.LobbyPersistenceMapper;
-import com.cegepmv.game.lobby.infrastructure.PlayerIdAsPseudonymGateway;
 import org.glassfish.jersey.server.ResourceConfig;
 
 public class LobbyInstaller {
@@ -25,10 +24,10 @@ public class LobbyInstaller {
     private final PlayerGateway playerGateway;
     private final PlayerAuthentication playerAuthentication;
 
-    public LobbyInstaller() {
+    public LobbyInstaller(PlayerGateway playerGateway) {
         this.lobbyRepository = new InMemoryLobbyRepository(new LobbyPersistenceMapper());
-        this.playerGateway = new PlayerIdAsPseudonymGateway();
-        this.playerAuthentication = new PlayerHeaderAuthentication();
+        this.playerGateway = playerGateway;
+        this.playerAuthentication = new SecurityContextPlayerAuthentication();
     }
 
     public void install(ResourceConfig resourceConfig) {
