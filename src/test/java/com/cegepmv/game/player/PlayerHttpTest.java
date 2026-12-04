@@ -3,6 +3,7 @@ package com.cegepmv.game.player;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.cegepmv.game.config.ApplicationContext;
+import com.cegepmv.game.player.infrastructure.Argon2idPasswordHasher;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import java.io.StringReader;
@@ -28,7 +29,7 @@ class PlayerHttpTest {
     @BeforeAll
     static void startServer() {
         server = GrizzlyHttpServerFactory.createHttpServer(
-                URI.create("http://127.0.0.1:0/"), ApplicationContext.createResourceConfig());
+                URI.create("http://127.0.0.1:0/"), ApplicationContext.createResourceConfig(new Argon2idPasswordHasher()));
         playersUri = URI.create("http://127.0.0.1:" + server.getListener("grizzly").getPort() + "/players");
     }
 
@@ -52,24 +53,33 @@ class PlayerHttpTest {
         String id = firstLocation.getPath().substring("/players/".length());
         UUID.fromString(id);
         assertEquals(id, firstBody.getString("id"));
-        HttpResponse<String> loaded = get(firstLocation);
+        String firstToken = HttpTestAccounts.login(CLIENT, playersUri, firstBody.getString("email"));
+        String secondToken = HttpTestAccounts.login(CLIENT, playersUri, json(second.body()).getString("email"));
+        HttpResponse<String> loaded = get(firstLocation, firstToken);
         assertEquals(200, loaded.statusCode());
-        assertTrue(loaded.body().contains(id));
-        assertEquals(200, get(secondLocation).statusCode());
-        assertEquals(200, get(firstLocation).statusCode());
+        assertEquals(firstBody, json(loaded.body()));
+        assertEquals("no-store", loaded.headers().firstValue("Cache-Control").orElseThrow());
+        assertEquals(200, get(secondLocation, secondToken).statusCode());
+        assertEquals(200, get(firstLocation, firstToken).statusCode());
+        HttpResponse<String> forbidden = get(secondLocation, firstToken);
+        assertEquals(403, forbidden.statusCode());
+        assertEquals("FORBIDDEN", json(forbidden.body()).getString("error"));
     }
 
     @Test
     void unknownPlayerReturnsNotFound() throws Exception {
-        HttpResponse<String> response = get(playersUri.resolve("/players/" + UUID.randomUUID()));
+        String token = HttpTestAccounts.register(CLIENT, playersUri).token();
+        HttpResponse<String> response = get(playersUri.resolve("/players/" + UUID.randomUUID()), token);
         assertEquals(404, response.statusCode());
+        assertEquals("PLAYER_NOT_FOUND", json(response.body()).getString("error"));
         assertFalse(response.body().isBlank());
         assertFalse(response.body().contains("Exception"));
     }
 
     @Test
     void malformedIdentifierReturnsBadRequest() throws Exception {
-        HttpResponse<String> response = get(playersUri.resolve("/players/not-a-uuid"));
+        String token = HttpTestAccounts.register(CLIENT, playersUri).token();
+        HttpResponse<String> response = get(playersUri.resolve("/players/not-a-uuid"), token);
         assertEquals(400, response.statusCode());
         assertFalse(response.body().isBlank());
         assertFalse(response.body().contains("Exception"));
@@ -128,7 +138,8 @@ class PlayerHttpTest {
         }
     }
 
-    private static HttpResponse<String> get(URI uri) throws Exception {
-        return CLIENT.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5)).GET().build(), HttpResponse.BodyHandlers.ofString());
+    private static HttpResponse<String> get(URI uri, String token) throws Exception {
+        return CLIENT.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5))
+                .header("Authorization", "Bearer " + token).GET().build(), HttpResponse.BodyHandlers.ofString());
     }
 }

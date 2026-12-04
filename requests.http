@@ -1,44 +1,12 @@
+@playerId = 00000000-0000-0000-0000-000000000000
+@otherPlayerId = 00000000-0000-0000-0000-000000000000
+@token = remplacer_par_le_jeton_du_joueur_1
+@otherToken = remplacer_par_le_jeton_du_joueur_2
+@lobbyId = 00000000-0000-0000-0000-000000000000
+@heroId = 00000000-0000-0000-0000-000000000000
+
 ### Lobbys — démarrer le serveur (Main.java), puis cliquer sur ▶ à côté d'une requête.
-### L'en-tête Player est provisoire : il sera remplacé par Authorization: Bearer <jeton> (J2).
-
-### L1 ✅ Créer un lobby — attendu : 201 Created + Location: /lobbies/{id} + représentation du lobby
-POST http://localhost:8080/lobbies
-Player: akli2006
-
-### L1 ❌ Déjà membre d'un lobby ouvert — rejouer la requête précédente : 409 ALREADY_IN_LOBBY
-POST http://localhost:8080/lobbies
-Player: akli2006
-
-### L1 ❌ Non authentifié — en-tête Player absent — attendu : 401 NOT_AUTHENTICATED
-POST http://localhost:8080/lobbies
-
-### L2 ✅ Lister les lobbys ouverts avec de la place — attendu : 200 [{id, hostId, playerCount, maxPlayers}]
-GET http://localhost:8080/lobbies
-Player: akli2006
-
-### L2 ✅ Détail d'un lobby : remplacer l'identifiant par celui de Location — attendu : 200
-GET http://localhost:8080/lobbies/00000000-0000-0000-0000-000000000000
-Player: akli2006
-
-### L2 ❌ Lobby inexistant — attendu : 404 LOBBY_NOT_FOUND
-GET http://localhost:8080/lobbies/inconnu
-Player: akli2006
-
-### L3 ✅ Rejoindre un lobby : remplacer l'identifiant du lobby, utiliser un autre joueur — attendu : 201 + Location + lobby à jour
-POST http://localhost:8080/lobbies/00000000-0000-0000-0000-000000000000/players
-Player: joueur2
-
-### L3 ❌ Rejoindre le même lobby deux fois — attendu : 409 ALREADY_MEMBER
-POST http://localhost:8080/lobbies/00000000-0000-0000-0000-000000000000/players
-Player: joueur2
-
-### L4 ✅ Quitter un lobby (joueur2 se retire lui-même) — attendu : 204 No Content
-DELETE http://localhost:8080/lobbies/00000000-0000-0000-0000-000000000000/players/joueur2
-Player: joueur2
-
-### L4 ❌ Retirer un autre joueur — attendu : 403 FORBIDDEN
-DELETE http://localhost:8080/lobbies/00000000-0000-0000-0000-000000000000/players/joueur2
-Player: akli2006
+### Créer deux comptes et se connecter (J1/J2) avant les requêtes protégées. Renseigner les variables ci-dessus.
 
 ### Création d'un compte joueur (J1) — attendu : 201 et Location: /players/{id}
 POST http://localhost:8080/players
@@ -72,11 +40,52 @@ Content-Type: application/json
   "password": "1234567"
 }
 
-### Consulter le joueur : remplacer l'identifiant par celui de Location
+
+### J2 — Se connecter (après création du compte joueur_1) : 201 + playerId + token.
+POST http://localhost:8080/sessions
+Content-Type: application/json
+
+{"email":"joueur1@example.test","password":"example-password"}
+
+### Deuxième compte (pour les lobbys et les tests d'accès).
+POST http://localhost:8080/players
+Content-Type: application/json
+
+{"pseudonym":"joueur_2","email":"joueur2@example.test","password":"example-password"}
+
+### Se connecter en tant que joueur_2.
+POST http://localhost:8080/sessions
+Content-Type: application/json
+
+{"email":"joueur2@example.test","password":"example-password"}
+
+### J2 — Mauvais mot de passe : 401 INVALID_CREDENTIALS.
+POST http://localhost:8080/sessions
+Content-Type: application/json
+
+{"email":"joueur1@example.test","password":"incorrect"}
+
+### J2 — Sans jeton : 401 NOT_AUTHENTICATED.
+GET http://localhost:8080/lobbies
+
+### J3 — Consulter son profil : 200 + id, pseudonym, email
+GET http://localhost:8080/players/{{playerId}}
+Authorization: Bearer {{token}}
+
+### J3 — Compte d'un autre joueur : 403 FORBIDDEN
+GET http://localhost:8080/players/{{otherPlayerId}}
+Authorization: Bearer {{token}}
+
+### J3 — Compte inexistant : 404 PLAYER_NOT_FOUND
 GET http://localhost:8080/players/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
+
+### J3 — Sans jeton : 401 NOT_AUTHENTICATED
+GET http://localhost:8080/players/{{playerId}}
 
 ### Identifiant mal formé — attendu : 400
 GET http://localhost:8080/players/invalide
+Authorization: Bearer {{token}}
 
 ### Corps JSON mal formé — attendu : 400 INVALID_REQUEST
 POST http://localhost:8080/players
@@ -84,8 +93,48 @@ Content-Type: application/json
 
 {invalid
 
+### L1 ✅ Créer un lobby — attendu : 201 Created + Location: /lobbies/{id} + représentation du lobby
+POST http://localhost:8080/lobbies
+Authorization: Bearer {{token}}
+
+### L1 ❌ Déjà membre d'un lobby ouvert — rejouer la requête précédente : 409 ALREADY_IN_LOBBY
+POST http://localhost:8080/lobbies
+Authorization: Bearer {{token}}
+
+### L1 ❌ Non authentifié — jeton Bearer absent — attendu : 401 NOT_AUTHENTICATED
+POST http://localhost:8080/lobbies
+
+### L2 ✅ Lister les lobbys ouverts avec de la place — attendu : 200 [{id, hostId, playerCount, maxPlayers}]
+GET http://localhost:8080/lobbies
+Authorization: Bearer {{token}}
+
+### L2 ✅ Détail d'un lobby : remplacer l'identifiant par celui de Location — attendu : 200
+GET http://localhost:8080/lobbies/{{lobbyId}}
+Authorization: Bearer {{token}}
+
+### L2 ❌ Lobby inexistant — attendu : 404 LOBBY_NOT_FOUND
+GET http://localhost:8080/lobbies/inconnu
+Authorization: Bearer {{token}}
+
+### L3 ✅ Rejoindre un lobby : remplacer l'identifiant du lobby, utiliser le deuxième compte — attendu : 201 + Location + lobby à jour
+POST http://localhost:8080/lobbies/{{lobbyId}}/players
+Authorization: Bearer {{otherToken}}
+
+### L3 ❌ Rejoindre le même lobby deux fois — attendu : 409 ALREADY_MEMBER
+POST http://localhost:8080/lobbies/{{lobbyId}}/players
+Authorization: Bearer {{otherToken}}
+
+### L4 ✅ Quitter un lobby (joueur2 se retire lui-même) — attendu : 204 No Content
+DELETE http://localhost:8080/lobbies/{{lobbyId}}/players/{{otherPlayerId}}
+Authorization: Bearer {{otherToken}}
+
+### L4 ❌ Retirer un autre joueur — attendu : 403 FORBIDDEN
+DELETE http://localhost:8080/lobbies/{{lobbyId}}/players/{{otherPlayerId}}
+Authorization: Bearer {{token}}
+
 ### Créer un héros (#9) — créer d'abord un joueur et remplacer l'identifiant. Attendu : 201 + Location + héros.
-POST http://localhost:8080/players/00000000-0000-0000-0000-000000000000/heroes
+POST http://localhost:8080/players/{{playerId}}/heroes
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -101,7 +150,8 @@ Content-Type: application/json
 ### Rejouer la création avec le même nom (même si le joueur change) — attendu : 409 HERO_NAME_TAKEN.
 
 ### Nom invalide — remplacer l'identifiant par celui d'un joueur existant : 400 INVALID_REQUEST.
-POST http://localhost:8080/players/00000000-0000-0000-0000-000000000000/heroes
+POST http://localhost:8080/players/{{playerId}}/heroes
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -115,13 +165,17 @@ Content-Type: application/json
 }
 
 ### Consulter les héros d'un joueur existant — remplacer l'identifiant ; attendu : 200 et [] ou les héros créés.
-GET http://localhost:8080/players/00000000-0000-0000-0000-000000000000/heroes
+GET http://localhost:8080/players/{{playerId}}/heroes
+Authorization: Bearer {{token}}
 
 ### Consulter un héros — remplacer l'identifiant du joueur et celui du héros par les valeurs reçues lors de sa création.
-GET http://localhost:8080/players/00000000-0000-0000-0000-000000000000/heroes/00000000-0000-0000-0000-000000000000
+GET http://localhost:8080/players/{{playerId}}/heroes/{{heroId}}
+Authorization: Bearer {{token}}
 
 ### Héros inexistant (joueur existant) — attendu : 404 HERO_NOT_FOUND.
-GET http://localhost:8080/players/00000000-0000-0000-0000-000000000000/heroes/00000000-0000-0000-0000-000000000000
+GET http://localhost:8080/players/{{playerId}}/heroes/00000000-0000-0000-0000-000000000000
+Authorization: Bearer {{token}}
 
 ### Identifiant de joueur invalide — attendu : 400 INVALID_REQUEST.
 GET http://localhost:8080/players/invalide/heroes
+Authorization: Bearer {{token}}
