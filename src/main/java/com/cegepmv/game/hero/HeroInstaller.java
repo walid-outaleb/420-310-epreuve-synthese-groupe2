@@ -19,6 +19,6 @@ public class HeroInstaller {
 
     public void install(ResourceConfig resourceConfig) {
         resourceConfig.register(new HeroResource(new CreateHeroUseCase(players, heroes),
-                new ListPlayerHeroesUseCase(players, heroes), new GetHeroUseCase(players, heroes)));
+                new ListPlayerHeroesUseCase(players, heroes), new GetHeroUseCase(players, heroes), players));
     }
 }

@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.cegepmv.game.config.ApplicationContext;
+import com.cegepmv.game.player.FakePasswordHasher;
+import com.cegepmv.game.session.api.PlayerSecurityContext;
 import com.cegepmv.game.player.api.PlayerResource;
 import jakarta.json.bind.JsonbBuilder;
 import jakarta.json.Json;
@@ -25,7 +27,7 @@ class HeroResourceTest {
             {"name":"Lina","species":"ELF","heroClass":"MAGE",
              "abilityScores":{"strength":10,"dexterity":18,"constitution":10,"intelligence":10,"wisdom":10,"charisma":10}}
             """;
-    private final ResourceConfig config = ApplicationContext.createResourceConfig();
+    private final ResourceConfig config = ApplicationContext.createResourceConfig(new FakePasswordHasher());
     private final PlayerResource players = resource(PlayerResource.class);
     private final HeroResource heroes = resource(HeroResource.class);
 
@@ -87,7 +89,7 @@ class HeroResourceTest {
     @Test
     void listsAnEmptyArrayForPlayerWithoutHeroes() throws Exception {
         String owner = createPlayer();
-        try (Response response = heroes.list(owner); var jsonb = JsonbBuilder.create()) {
+        try (Response response = heroes.list(owner, security(owner)); var jsonb = JsonbBuilder.create()) {
             assertEquals(200, response.getStatus());
             assertEquals(List.of(), response.getEntity());
             assertEquals("[]", jsonb.toJson(response.getEntity()));
@@ -101,7 +103,7 @@ class HeroResourceTest {
         try (Response first = create(owner, VALID);
              Response second = create(owner, VALID.replace("Lina", "Ada"));
              Response third = create(other, VALID.replace("Lina", "Mira"));
-             Response listed = heroes.list(owner);
+             Response listed = heroes.list(owner, security(owner));
              var jsonb = JsonbBuilder.create()) {
             assertEquals(201, first.getStatus());
             assertEquals(201, second.getStatus());
@@ -119,7 +121,7 @@ class HeroResourceTest {
         String owner = createPlayer();
         try (Response created = create(owner, VALID); var jsonb = JsonbBuilder.create()) {
             String heroId = ((HeroResponse) created.getEntity()).id;
-            try (Response first = heroes.get(owner, heroId); Response second = heroes.get(owner, heroId)) {
+            try (Response first = heroes.get(owner, heroId, security(owner)); Response second = heroes.get(owner, heroId, security(owner))) {
                 assertEquals(200, first.getStatus());
                 assertEquals(200, second.getStatus());
                 JsonObject original = jsonObject(jsonb.toJson(created.getEntity()));
@@ -133,11 +135,11 @@ class HeroResourceTest {
     void queryErrorsAreStructuredAndIdsAreStrictlyValidated() {
         String owner = createPlayer();
         String unknown = UUID.randomUUID().toString();
-        try (Response listUnknown = heroes.list(unknown);
-             Response getUnknownPlayer = heroes.get(unknown, UUID.randomUUID().toString());
-             Response getUnknownHero = heroes.get(owner, UUID.randomUUID().toString());
-             Response invalidPlayer = heroes.list("not-a-uuid");
-             Response invalidHero = heroes.get(owner, "1-1-1-1-1")) {
+        try (Response listUnknown = heroes.list(unknown, security(owner));
+             Response getUnknownPlayer = heroes.get(unknown, UUID.randomUUID().toString(), security(owner));
+             Response getUnknownHero = heroes.get(owner, UUID.randomUUID().toString(), security(owner));
+             Response invalidPlayer = heroes.list("not-a-uuid", security(owner));
+             Response invalidHero = heroes.get(owner, "1-1-1-1-1", security(owner))) {
             assertError(404, "PLAYER_NOT_FOUND", listUnknown);
             assertError(404, "PLAYER_NOT_FOUND", getUnknownPlayer);
             assertError(404, "HERO_NOT_FOUND", getUnknownHero);
@@ -152,9 +154,37 @@ class HeroResourceTest {
         String other = createPlayer();
         try (Response created = create(owner, VALID)) {
             String heroId = ((HeroResponse) created.getEntity()).id;
-            try (Response wrongOwner = heroes.get(other, heroId)) {
+            try (Response wrongOwner = heroes.get(other, heroId, security(other))) {
                 assertError(404, "HERO_NOT_FOUND", wrongOwner);
             }
+        }
+    }
+
+    @Test
+    void authenticatedPlayerCannotActForAnotherAccount() {
+        String owner = createPlayer();
+        String other = createPlayer();
+        try (Response denied = heroes.create(owner, VALID, uriInfo("/players/" + owner + "/heroes"), security(other));
+             Response deniedList = heroes.list(owner, security(other));
+             Response created = create(owner, VALID)) {
+            assertError(403, "FORBIDDEN", denied);
+            assertError(403, "FORBIDDEN", deniedList);
+            assertEquals(201, created.getStatus());
+            try (Response deniedDetail = heroes.get(owner, ((HeroResponse) created.getEntity()).id, security(other))) {
+                assertError(403, "FORBIDDEN", deniedDetail);
+            }
+        }
+    }
+
+    @Test
+    void unauthenticatedPlayerCannotCreateOrReadHeroes() {
+        String owner = createPlayer();
+        try (Response create = heroes.create(owner, VALID, uriInfo("/players/" + owner + "/heroes"), null);
+             Response list = heroes.list(owner, null);
+             Response get = heroes.get(owner, UUID.randomUUID().toString(), null)) {
+            assertError(401, "NOT_AUTHENTICATED", create);
+            assertError(401, "NOT_AUTHENTICATED", list);
+            assertError(401, "NOT_AUTHENTICATED", get);
         }
     }
 
@@ -165,14 +195,28 @@ class HeroResourceTest {
     }
 
     private String createPlayer() {
-        try (Response response = players.create(null, uriInfo("/players"))) {
+        String suffix = UUID.randomUUID().toString().replace("-", "");
+        String body = """
+                {"pseudonym":"p_%s","email":"%s@example.test","password":"example-password"}
+                """.formatted(suffix.substring(0, 16), suffix);
+        try (Response response = players.create(body, uriInfo("/players"))) {
             assertEquals(201, response.getStatus());
             return response.getLocation().getPath().substring("/players/".length());
         }
     }
 
     private Response create(String playerId, String body) {
-        return heroes.create(playerId, body, uriInfo("/players/" + playerId + "/heroes"));
+        PlayerSecurityContext context;
+        try {
+            context = security(playerId);
+        } catch (IllegalArgumentException exception) {
+            context = new PlayerSecurityContext(UUID.randomUUID(), false);
+        }
+        return heroes.create(playerId, body, uriInfo("/players/" + playerId + "/heroes"), context);
+    }
+
+    private PlayerSecurityContext security(String playerId) {
+        return new PlayerSecurityContext(UUID.fromString(playerId), false);
     }
 
     private void assertError(int status, String code, Response response) {
