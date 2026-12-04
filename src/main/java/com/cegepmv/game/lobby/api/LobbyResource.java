@@ -17,7 +17,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Context;
-import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
@@ -51,8 +51,8 @@ public class LobbyResource {
     }
 
     @POST
-    public Response createLobby(@Context HttpHeaders headers, @Context UriInfo uriInfo) {
-        String playerId = playerAuthentication.authenticate(headers);
+    public Response createLobby(@Context SecurityContext securityContext, @Context UriInfo uriInfo) {
+        String playerId = playerAuthentication.authenticate(securityContext);
 
         LobbyOutput lobby = createLobbyUseCase.execute(new CreateLobbyCommand(playerId));
 
@@ -61,8 +61,8 @@ public class LobbyResource {
     }
 
     @GET
-    public Response listLobbies(@Context HttpHeaders headers) {
-        playerAuthentication.authenticate(headers);
+    public Response listLobbies(@Context SecurityContext securityContext) {
+        playerAuthentication.authenticate(securityContext);
 
         List<LobbySummaryResponse> lobbies =
                 listOpenLobbiesUseCase.execute().stream().map(LobbySummaryResponse::from).toList();
@@ -72,8 +72,8 @@ public class LobbyResource {
 
     @GET
     @Path("/{lobbyId}")
-    public Response getLobby(@PathParam("lobbyId") String lobbyId, @Context HttpHeaders headers) {
-        playerAuthentication.authenticate(headers);
+    public Response getLobby(@PathParam("lobbyId") String lobbyId, @Context SecurityContext securityContext) {
+        playerAuthentication.authenticate(securityContext);
 
         LobbyOutput lobby = getLobbyUseCase.execute(new GetLobbyQuery(lobbyId));
 
@@ -84,9 +84,9 @@ public class LobbyResource {
     @Path("/{lobbyId}/players")
     public Response joinLobby(
             @PathParam("lobbyId") String lobbyId,
-            @Context HttpHeaders headers,
+            @Context SecurityContext securityContext,
             @Context UriInfo uriInfo) {
-        String playerId = playerAuthentication.authenticate(headers);
+        String playerId = playerAuthentication.authenticate(securityContext);
 
         LobbyOutput lobby = joinLobbyUseCase.execute(new JoinLobbyCommand(lobbyId, playerId));
 
@@ -99,8 +99,8 @@ public class LobbyResource {
     public Response leaveLobby(
             @PathParam("lobbyId") String lobbyId,
             @PathParam("playerId") String playerId,
-            @Context HttpHeaders headers) {
-        String requesterId = playerAuthentication.authenticate(headers);
+            @Context SecurityContext securityContext) {
+        String requesterId = playerAuthentication.authenticate(securityContext);
 
         leaveLobbyUseCase.execute(new LeaveLobbyCommand(lobbyId, playerId, requesterId));
 

@@ -1,8 +1,8 @@
 package com.cegepmv.game.lobby.api;
 
-import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.SecurityContext;
 
 public interface PlayerAuthentication {
 
-    String authenticate(HttpHeaders headers);
+    String authenticate(SecurityContext securityContext);
 }
