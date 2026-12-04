@@ -4,11 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.cegepmv.game.config.ApplicationContext;
+import com.cegepmv.game.player.FakePasswordHasher;
+import com.cegepmv.game.player.HttpTestAccounts;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.UUID;
+import java.util.HashMap;
+import java.util.Map;
 import org.glassfish.grizzly.http.server.HttpServer;
 import org.glassfish.jersey.grizzly2.httpserver.GrizzlyHttpServerFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -18,12 +23,14 @@ import org.junit.jupiter.api.Test;
 class LobbyHttpTest {
     private static HttpServer server;
     private static URI lobbiesUri;
-    private static final HttpClient CLIENT = HttpClient.newHttpClient();
+    private static final HttpClient CLIENT = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(Duration.ofSeconds(5)).build();
+    private static final Map<String, HttpTestAccounts.Account> ACCOUNTS = new HashMap<>();
 
     @BeforeAll
     static void startServer() {
         server = GrizzlyHttpServerFactory.createHttpServer(
-                URI.create("http://127.0.0.1:0/"), ApplicationContext.createResourceConfig());
+                URI.create("http://127.0.0.1:0/"), ApplicationContext.createResourceConfig(new FakePasswordHasher()));
         int port = server.getListener("grizzly").getPort();
         lobbiesUri = URI.create("http://127.0.0.1:" + port + "/lobbies");
     }
@@ -48,6 +55,7 @@ class LobbyHttpTest {
         assertTrue(response.body().contains("\"id\":\"" + lobbyId + "\""));
         assertTrue(response.body().contains("\"state\":\"OPEN\""));
         assertTrue(response.body().contains("\"hostId\":\"" + playerId + "\""));
+        assertTrue(response.body().contains("\"pseudonym\":\"" + ACCOUNTS.get(playerId).pseudonym() + "\""));
         assertTrue(response.body().contains("\"availableSeats\":3"));
         assertTrue(response.body().contains("\"hero\":null"));
     }
@@ -65,7 +73,7 @@ class LobbyHttpTest {
     }
 
     @Test
-    void givenNoPlayerHeader_whenCreatingLobby_thenReturnsNotAuthenticated() throws Exception {
+    void givenNoBearerToken_whenCreatingLobby_thenReturnsNotAuthenticated() throws Exception {
         HttpRequest request = HttpRequest.newBuilder(lobbiesUri)
                 .POST(HttpRequest.BodyPublishers.noBody())
                 .build();
@@ -112,7 +120,7 @@ class LobbyHttpTest {
     }
 
     @Test
-    void givenNoPlayerHeader_whenListingLobbies_thenReturnsNotAuthenticated() throws Exception {
+    void givenNoBearerToken_whenListingLobbies_thenReturnsNotAuthenticated() throws Exception {
         HttpRequest request = HttpRequest.newBuilder(lobbiesUri).GET().build();
 
         HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
@@ -241,7 +249,7 @@ class LobbyHttpTest {
 
     private static HttpResponse<String> leave(String lobbyId, String playerId, String requesterId) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(lobbiesUri + "/" + lobbyId + "/players/" + playerId))
-                .header("Player", requesterId)
+                .header("Authorization", ACCOUNTS.get(requesterId).authorization())
                 .DELETE()
                 .build();
         return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
@@ -249,7 +257,7 @@ class LobbyHttpTest {
 
     private static HttpResponse<String> join(String lobbyId, String playerId) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(lobbiesUri + "/" + lobbyId + "/players"))
-                .header("Player", playerId)
+                .header("Authorization", ACCOUNTS.get(playerId).authorization())
                 .POST(HttpRequest.BodyPublishers.noBody())
                 .build();
         return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
@@ -261,17 +269,19 @@ class LobbyHttpTest {
     }
 
     private static HttpResponse<String> get(URI uri, String playerId) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(uri).header("Player", playerId).GET().build();
+        HttpRequest request = HttpRequest.newBuilder(uri).header("Authorization", ACCOUNTS.get(playerId).authorization()).GET().build();
         return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
-    private static String newPlayerId() {
-        return UUID.randomUUID().toString();
+    private static String newPlayerId() throws Exception {
+        HttpTestAccounts.Account account = HttpTestAccounts.register(CLIENT, lobbiesUri.resolve("/players"));
+        ACCOUNTS.put(account.id(), account);
+        return account.id();
     }
 
     private static HttpResponse<String> createLobby(String playerId) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(lobbiesUri)
-                .header("Player", playerId)
+                .header("Authorization", ACCOUNTS.get(playerId).authorization())
                 .POST(HttpRequest.BodyPublishers.noBody())
                 .build();
         return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
