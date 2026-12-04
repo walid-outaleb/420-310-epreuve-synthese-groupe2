@@ -57,10 +57,13 @@ class PlayerHttpTest {
         String secondToken = HttpTestAccounts.login(CLIENT, playersUri, json(second.body()).getString("email"));
         HttpResponse<String> loaded = get(firstLocation, firstToken);
         assertEquals(200, loaded.statusCode());
-        assertTrue(loaded.body().contains(id));
+        assertEquals(firstBody, json(loaded.body()));
+        assertEquals("no-store", loaded.headers().firstValue("Cache-Control").orElseThrow());
         assertEquals(200, get(secondLocation, secondToken).statusCode());
         assertEquals(200, get(firstLocation, firstToken).statusCode());
-        assertEquals(403, get(secondLocation, firstToken).statusCode());
+        HttpResponse<String> forbidden = get(secondLocation, firstToken);
+        assertEquals(403, forbidden.statusCode());
+        assertEquals("FORBIDDEN", json(forbidden.body()).getString("error"));
     }
 
     @Test
@@ -68,6 +71,7 @@ class PlayerHttpTest {
         String token = HttpTestAccounts.register(CLIENT, playersUri).token();
         HttpResponse<String> response = get(playersUri.resolve("/players/" + UUID.randomUUID()), token);
         assertEquals(404, response.statusCode());
+        assertEquals("PLAYER_NOT_FOUND", json(response.body()).getString("error"));
         assertFalse(response.body().isBlank());
         assertFalse(response.body().contains("Exception"));
     }

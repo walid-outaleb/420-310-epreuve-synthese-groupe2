@@ -37,7 +37,7 @@ public class PlayerUseCases {
         }
     }
 
-    public Optional<UUID> find(UUID id) {
-        return players.findById(id).map(Player::id);
+    public Optional<Player> find(UUID id) {
+        return players.findById(id);
     }
 }

@@ -63,11 +63,12 @@ public class PlayerResource {
         }
         try {
             UUID requester = PlayerAccess.requireAuthenticated(securityContext);
-            if (players.find(id).isEmpty()) {
+            var player = players.find(id);
+            if (player.isEmpty()) {
                 return error(404, "PLAYER_NOT_FOUND", "Joueur introuvable.");
             }
             PlayerAccess.requireOwner(requester, id);
-            return Response.ok(Map.of("id", id.toString())).build();
+            return Response.ok(PlayerResponse.from(player.orElseThrow())).header("Cache-Control", "no-store").build();
         } catch (AccessViolation exception) {
             return exception.response();
         }

@@ -50,7 +50,13 @@ class PlayerResourceTest {
             assertFalse(json.contains("fake-hash"));
             try (Response loaded = resource.get(body.id, new PlayerSecurityContext(UUID.fromString(body.id), false))) {
                 assertEquals(200, loaded.getStatus());
-                assertEquals(Map.of("id", body.id), loaded.getEntity());
+                try (var reader = Json.createReader(new StringReader(jsonb.toJson(loaded.getEntity())))) {
+                    var profile = reader.readObject();
+                    assertEquals(Set.of("id", "pseudonym", "email"), profile.keySet());
+                    assertEquals(body.id, profile.getString("id"));
+                    assertEquals("Ada_1", profile.getString("pseudonym"));
+                    assertEquals("ada@example.test", profile.getString("email"));
+                }
             }
         }
     }
@@ -65,6 +71,16 @@ class PlayerResourceTest {
                  Response forbidden = resource.get(firstId, new PlayerSecurityContext(secondId, false))) {
                 assertError(401, "NOT_AUTHENTICATED", noSession);
                 assertError(403, "FORBIDDEN", forbidden);
+            }
+        }
+    }
+
+    @Test
+    void unknownProfileReturnsStructuredNotFound() {
+        try (Response created = create(VALID)) {
+            UUID owner = UUID.fromString(((PlayerResponse) created.getEntity()).id);
+            try (Response missing = resource.get(UUID.randomUUID().toString(), new PlayerSecurityContext(owner, false))) {
+                assertError(404, "PLAYER_NOT_FOUND", missing);
             }
         }
     }
