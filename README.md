@@ -106,9 +106,204 @@ mvn exec:java  # démarre l'API sur http://localhost:8080
 Le stockage est en mémoire : les données disparaissent lorsque le serveur s'arrête.
 Les exemples de requêtes sont dans `requests.http`.
 
-Pour créer un joueur, envoyer `POST /players` sans corps. La réponse `201 Created`
-contient son adresse dans l'en-tête `Location`. Consulter cette adresse avec `GET` :
-la réponse contient un objet JSON avec son `id`. Un identifiant mal formé retourne
-`400`, et un joueur inconnu retourne `404`. Le joueur est représenté par son seul
-identifiant pour l'instant ; les autres champs restent à définir avec l'équipe.
-Cet identifiant ne constitue pas une authentification.
+Pour créer un compte joueur, envoyer `POST /players` avec un corps JSON
+contenant `pseudonym`, `email` et `password` (voir section 12). La réponse
+`201 Created` contient son adresse dans l'en-tête `Location` et les champs
+`id`, `pseudonym` et `email`. La consultation par `GET /players/{id}` exige un jeton Bearer (section 13)
+et retourne `id`, `pseudonym` et `email` au propriétaire (section 14). Un identifiant mal formé
+retourne `400`, un autre compte existant `403` et un joueur inconnu `404`.
+
+**8. Caractéristiques et espèces des héros**
+
+Le module `hero/domain` distingue les valeurs choisies (entre 3 et 18 inclus)
+des valeurs finales après les ajustements d'espèce. Les six caractéristiques
+sont la Force, la Dextérité, la Constitution, l'Intelligence, la Sagesse et le
+Charisme.
+
+| Espèce | Ajustements |
+|---|---|
+| Humain | +1 aux six caractéristiques |
+| Elfe | +2 Dextérité, +1 Intelligence |
+| Nain | +2 Constitution, +1 Force |
+| Orc | +2 Force, +1 Constitution, -1 Intelligence |
+
+Une valeur finale supérieure à 20 est refusée. Le modificateur se calcule avec
+`Math.floorDiv(valeur - 10, 2)` : par exemple, 9 donne -1 et 7 donne -2.
+
+Décisions provisoires à confirmer avec le client : l'Intelligence d'un Orc
+peut descendre à 2 après sa pénalité ; un dépassement de 20 est refusé plutôt
+que plafonné (aucun des bonus actuels ne permet de dépasser 20 à partir de 18).
+Les tests du domaine couvrent les quatre espèces, les bornes et les modificateurs.
+La route de création des héros relève des issues #9 et #12.
+
+**9. Classes et statistiques initiales des héros**
+
+| Classe | PV de base | Magie maximale | Arme initiale | Armure initiale |
+|---|---:|---:|---|---|
+| Guerrier | 12 | 0 | Épée longue | Mailles |
+| Rôdeur | 10 | 0 | Arc | Cuir |
+| Mage | 6 | 10 | Bâton | Aucune |
+| Clerc | 10 | 8 | Masse | Mailles |
+
+`HeroClass.initialStatistics(AbilityScores)` calcule les PV maximum au
+niveau 1 : `max(1, PV de base + modificateur de Constitution)`. La Constitution
+utilisée est celle obtenue après l'ajustement d'espèce. Les PV et la magie
+actuels commencent à leur maximum, avec un niveau de 1 et 0 XP.
+
+`EquipmentRestrictions` représente les armes et armures autorisées et
+valide un choix d'équipement. **Provisoirement**, seules les combinaisons
+initiales explicitement connues sont autorisées. La liste complète des armes
+et armures permises par classe doit être confirmée avec le document du client
+avant d'utiliser cette règle pour le changement d'équipement en jeu.
+La question de savoir si les objets initiaux sont déjà équipés et comment ils
+sont comptés dans l'inventaire reste à clarifier. Ce module ne gère pas encore
+l'inventaire ni la création du héros par API (#9).
+
+**10. Créer un héros**
+
+Créer d'abord un joueur avec `POST /players` et récupérer son identifiant.
+Envoyer ensuite `POST /players/{playerId}/heroes` avec le type de contenu
+`application/json` et le corps suivant :
+
+```json
+{
+  "name": "Ada du Nord",
+  "species": "DWARF",
+  "heroClass": "WARRIOR",
+  "abilityScores": {
+    "strength": 10, "dexterity": 10, "constitution": 16,
+    "intelligence": 10, "wisdom": 10, "charisma": 10
+  }
+}
+```
+
+Espèces acceptées : `HUMAN`, `ELF`, `DWARF`, `ORC`. Classes acceptées :
+`WARRIOR`, `RANGER`, `MAGE`, `CLERIC`. Toutes les valeurs de caractéristiques
+sont requises et doivent être des entiers de 3 à 18 avant ajustement.
+Le serveur calcule les caractéristiques finales, les PV et la magie, le niveau,
+l'XP et l'équipement initial. Le nom comporte 2 à 30 lettres ou espaces
+(sans espace initial ou final) et est unique dans tout le système. Provisoirement,
+la casse et les espaces intérieurs sont significatifs ; les accents sont acceptés
+et les formes Unicode équivalentes sont normalisées en NFC. À confirmer avec le client.
+
+Réponse `201 Created` avec un en-tête `Location: /players/{playerId}/heroes/{heroId}`
+et un objet JSON contenant `id`, `playerId`, `name`, `species`, `heroClass`,
+`abilityScores` (finales), `level`, `xp`, `health`, `maxHealth`, `magic`,
+`maxMagic` et `equipment`. La consultation de cette adresse est décrite à la section 11.
+Les erreurs de création ont le format `{"error":"...","description":"..."}` :
+
+- `400 INVALID_REQUEST` : identifiant, corps ou règle de création invalide.
+- `404 PLAYER_NOT_FOUND` : le joueur n'existe pas.
+- `409 HERO_NAME_TAKEN` : nom déjà attribué, même à un autre joueur.
+
+Le héros est conservé en mémoire. La création exige un jeton Bearer valide
+correspondant au joueur indiqué dans la route (voir section 13). Un autre
+compte existant retourne `403 FORBIDDEN`.
+
+**11. Lister et consulter les héros**
+
+- `GET /players/{playerId}/heroes` retourne `200 OK` et un tableau des héros
+  appartenant au joueur, dans l'ordre de création. Un joueur existant sans
+  héros reçoit `[]`.
+- `GET /players/{playerId}/heroes/{heroId}` retourne `200 OK` et le héros
+  complet. L'adresse reçue dans `Location` après la création est utilisable.
+  La représentation est identique à celle de la création, y compris les PV,
+  la magie et l'équipement.
+
+Les deux routes lisent le même dépôt en mémoire que la création ; elles ne
+modifient pas les héros. Les réponses d'erreur ont le format
+`{"error":"...","description":"..."}` :
+
+- `400 INVALID_REQUEST` : identifiant de joueur ou de héros mal formé.
+- `404 PLAYER_NOT_FOUND` : le joueur n'existe pas.
+- `404 HERO_NOT_FOUND` : le héros n'existe pas pour le joueur indiqué.
+  Cela couvre aussi un identifiant de héros associé à un autre joueur.
+
+Les deux routes exigent un jeton Bearer valide. Le compte authentifié doit
+correspondre au `playerId` de la route ; un autre compte existant retourne
+`403 FORBIDDEN`.
+La sélection de héros dans les lobbys reste dans #20 : le dépôt partagé
+`HeroRepository` expose `findById` et `findByPlayerId` ; le futur adaptateur
+`HeroGateway` pourra s'appuyer sur le même dépôt dans `ApplicationContext`.
+
+**12. Créer un compte joueur (J1)**
+
+Envoyer `POST /players` avec `Content-Type: application/json` :
+
+```json
+{
+  "pseudonym": "joueur_1",
+  "email": "joueur1@example.test",
+  "password": "example-password"
+}
+```
+
+La réponse `201 Created` contient `Location: /players/{id}` et les champs
+`id`, `pseudonym` et `email` (jamais le mot de passe ni son hachage).
+Le pseudonyme comporte 3 à 20 lettres, chiffres ou caractères `_`. Le courriel
+doit avoir une syntaxe valide ; le pseudonyme et le courriel sont uniques
+sans tenir compte de la casse. Le mot de passe contient au moins huit caractères.
+
+Les erreurs ont le format `{"error":"...","description":"..."}` :
+
+- `400 INVALID_REQUEST` : champ manquant, type invalide, pseudonyme ou courriel invalide.
+- `409 PSEUDONYM_TAKEN` : pseudonyme déjà utilisé.
+- `409 EMAIL_TAKEN` : courriel déjà utilisé.
+- `422 PASSWORD_TOO_SHORT` : mot de passe trop court.
+
+Le domaine dépend du port `PasswordHasher`. L'implémentation d'infrastructure
+utilise Argon2id via `de.mkammerer:argon2-jvm:2.12`, avec sel aléatoire et
+les paramètres 19 Mio, 2 itérations, 1 degré de parallélisme (référence OWASP :
+https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+Le dépôt en mémoire ne conserve que le hachage du mot de passe. Maven doit
+pouvoir télécharger cette nouvelle dépendance lors du premier build.
+
+Le joueur peut créer puis consulter ses héros avec l'identifiant de compte.
+L'authentification Bearer est décrite à la section 13 et la consultation du
+profil à la section 14. Ne pas exposer l'API sans transport sécurisé.
+
+**13. Se connecter (J2)**
+
+Après la création du compte, envoyer `POST /sessions` :
+
+```json
+{
+  "email": "joueur1@example.test",
+  "password": "example-password"
+}
+```
+
+La réponse `201 Created` contient `{"playerId":"...","token":"..."}`.
+Utiliser le jeton dans l'en-tête HTTP `Authorization: Bearer <jeton>` lors
+de chaque requête protégée. Seuls `POST /players` et `POST /sessions`
+sont publics. L'ancien en-tête `Player` n'est plus accepté pour identifier
+un joueur ; le lobby utilise désormais l'identité authentifiée et le
+pseudonyme réellement enregistré.
+
+- `400 INVALID_REQUEST` : champ manquant ou JSON invalide.
+- `401 INVALID_CREDENTIALS` : courriel inconnu ou mot de passe incorrect.
+  Le courriel est comparé sans tenir compte de la casse.
+- `401 NOT_AUTHENTICATED` : absence de jeton Bearer valide.
+- `403 FORBIDDEN` : tentative d'accès au compte d'un autre joueur.
+
+La vérification du mot de passe utilise le port `PasswordHasher` et Argon2id.
+Les jetons opaques sont générés aléatoirement, puis leurs empreintes sont
+conservées en mémoire associées aux identifiants. Les sessions disparaissent
+au redémarrage ; expiration et déconnexion sont hors portée de J2.
+Pour les tests locaux, utiliser les comptes fictifs de `requests.http`.
+Le serveur écoute par défaut sur l'interface locale. Ne pas commiter de jetons réels.
+Ne jamais transmettre de vrais mots de passe ou de jetons hors d'une connexion
+sécurisée. Un environnement public nécessite HTTPS, une limite de tentatives
+et une politique de durée de vie de session.
+
+**14. Consulter son profil (J3)**
+
+Après connexion, envoyer `GET /players/{playerId}` avec l'en-tête
+`Authorization: Bearer <jeton>`. Le propriétaire reçoit `200 OK` et uniquement
+les champs `id`, `pseudonym` et `email`. Le mot de passe et son hachage
+ne sont jamais renvoyés. La réponse n'est pas mise en cache (`Cache-Control: no-store`).
+
+- `400 INVALID_REQUEST` : identifiant mal formé.
+- `401 NOT_AUTHENTICATED` : jeton absent ou invalide.
+- `403 FORBIDDEN` : compte existant appartenant à un autre joueur.
+- `404 PLAYER_NOT_FOUND` : compte inexistant.
