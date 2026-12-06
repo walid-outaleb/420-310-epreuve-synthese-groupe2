@@ -307,3 +307,17 @@ ne sont jamais renvoyés. La réponse n'est pas mise en cache (`Cache-Control: n
 - `401 NOT_AUTHENTICATED` : jeton absent ou invalide.
 - `403 FORBIDDEN` : compte existant appartenant à un autre joueur.
 - `404 PLAYER_NOT_FOUND` : compte inexistant.
+
+**15. Rejoindre un lobby (L3)**
+
+Envoyer `POST /lobbies/{lobbyId}/players` sans corps, avec l'en-tête
+`Authorization: Bearer <jeton>` : c'est le joueur connecté qui rejoint.
+La réponse `201 Created` contient `Location: /lobbies/{lobbyId}/players/{playerId}`
+et la représentation du lobby à jour.
+
+- `401 NOT_AUTHENTICATED` : jeton absent ou invalide.
+- `404 LOBBY_NOT_FOUND` : lobby inexistant.
+- `409 LOBBY_FULL` : le lobby compte déjà quatre joueurs.
+- `409 ALREADY_MEMBER` : le joueur est déjà membre de ce lobby.
+- `409 ALREADY_IN_LOBBY` : le joueur est membre d'un autre lobby ouvert.
+- `409 GAME_ALREADY_STARTED` : la partie est déjà lancée.

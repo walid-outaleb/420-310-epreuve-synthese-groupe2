@@ -159,7 +159,7 @@ class GameHttpTest {
 
         assertEquals(409, response.statusCode());
         assertTrue(response.body().contains("\"error\":\"NOT_ENOUGH_PLAYERS\""));
-        assertEquals(200, join(lobbyId, newPlayerId()).statusCode());
+        assertEquals(201, join(lobbyId, newPlayerId()).statusCode());
     }
 
     @Test
@@ -277,7 +277,7 @@ class GameHttpTest {
 
     private static HttpResponse<String> join(String lobbyId, String playerId) throws Exception {
         HttpRequest request =
-                HttpRequest.newBuilder(baseUri.resolve("/lobbies/" + lobbyId + "/join"))
+                HttpRequest.newBuilder(baseUri.resolve("/lobbies/" + lobbyId + "/players"))
                         .header("Authorization", ACCOUNTS.get(playerId).authorization())
                         .POST(HttpRequest.BodyPublishers.noBody())
                         .build();
