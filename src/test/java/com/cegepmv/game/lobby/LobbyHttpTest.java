@@ -231,6 +231,174 @@ class LobbyHttpTest {
         assertTrue(get(URI.create(lobbiesUri + "/" + lobbyId), otherId).body().contains("\"hostId\":\"" + otherId + "\""));
     }
 
+    @Test
+    void givenMemberWithOwnHero_whenSelectingHero_thenReturnsOkAndLobbyShowsHeroName() throws Exception {
+        String playerId = newPlayerId();
+        String lobbyId = lobbyIdOf(createLobby(playerId));
+        String heroId = createHero(playerId, "Thorin");
+
+        HttpResponse<String> response = selectHero(lobbyId, playerId, playerId, heroBody(heroId));
+
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("\"hero\":{\"id\":\"" + heroId + "\",\"name\":\"Thorin "));
+    }
+
+    @Test
+    void givenMemberWithoutHero_whenGettingLobby_thenHeroIsNull() throws Exception {
+        String playerId = newPlayerId();
+        String lobbyId = lobbyIdOf(createLobby(playerId));
+
+        HttpResponse<String> response = get(URI.create(lobbiesUri + "/" + lobbyId), playerId);
+
+        assertTrue(response.body().contains("\"hero\":null"));
+    }
+
+    @Test
+    void givenHeroAlreadySelected_whenSelectingAnotherOne_thenItReplacesThePreviousOne() throws Exception {
+        String playerId = newPlayerId();
+        String lobbyId = lobbyIdOf(createLobby(playerId));
+        selectHero(lobbyId, playerId, playerId, heroBody(createHero(playerId, "Thorin")));
+
+        HttpResponse<String> response =
+                selectHero(lobbyId, playerId, playerId, heroBody(createHero(playerId, "Eldrin")));
+
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("\"name\":\"Eldrin "));
+        assertTrue(!response.body().contains("\"name\":\"Thorin "));
+    }
+
+    @Test
+    void givenAnotherPlayerAsPathPlayer_whenSelectingHero_thenReturnsForbidden() throws Exception {
+        String hostId = newPlayerId();
+        String lobbyId = lobbyIdOf(createLobby(hostId));
+        String otherId = newPlayerId();
+        join(lobbyId, otherId);
+        String heroId = createHero(otherId, "Brann");
+
+        HttpResponse<String> response = selectHero(lobbyId, otherId, hostId, heroBody(heroId));
+
+        assertEquals(403, response.statusCode());
+        assertTrue(response.body().contains("\"error\":\"FORBIDDEN\""));
+    }
+
+    @Test
+    void givenHeroOfAnotherPlayer_whenSelectingHero_thenReturnsForbidden() throws Exception {
+        String hostId = newPlayerId();
+        String lobbyId = lobbyIdOf(createLobby(hostId));
+        String otherHeroId = createHero(newPlayerId(), "Brann");
+
+        HttpResponse<String> response = selectHero(lobbyId, hostId, hostId, heroBody(otherHeroId));
+
+        assertEquals(403, response.statusCode());
+        assertTrue(response.body().contains("\"error\":\"FORBIDDEN\""));
+    }
+
+    @Test
+    void givenMissingHeroId_whenSelectingHero_thenReturnsInvalidRequest() throws Exception {
+        String playerId = newPlayerId();
+        String lobbyId = lobbyIdOf(createLobby(playerId));
+
+        HttpResponse<String> response = selectHero(lobbyId, playerId, playerId, "{}");
+
+        assertEquals(400, response.statusCode());
+        assertTrue(response.body().contains("\"error\":\"INVALID_REQUEST\""));
+    }
+
+    @Test
+    void givenUnknownLobby_whenSelectingHero_thenReturnsLobbyNotFound() throws Exception {
+        String playerId = newPlayerId();
+        String heroId = createHero(playerId, "Thorin");
+
+        HttpResponse<String> response =
+                selectHero(UUID.randomUUID().toString(), playerId, playerId, heroBody(heroId));
+
+        assertEquals(404, response.statusCode());
+        assertTrue(response.body().contains("\"error\":\"LOBBY_NOT_FOUND\""));
+    }
+
+    @Test
+    void givenUnknownHero_whenSelectingHero_thenReturnsHeroNotFound() throws Exception {
+        String playerId = newPlayerId();
+        String lobbyId = lobbyIdOf(createLobby(playerId));
+
+        HttpResponse<String> response =
+                selectHero(lobbyId, playerId, playerId, heroBody(UUID.randomUUID().toString()));
+
+        assertEquals(404, response.statusCode());
+        assertTrue(response.body().contains("\"error\":\"HERO_NOT_FOUND\""));
+    }
+
+    @Test
+    void givenPlayerNotInLobby_whenSelectingHero_thenReturnsPlayerNotInLobby() throws Exception {
+        String lobbyId = lobbyIdOf(createLobby(newPlayerId()));
+        String strangerId = newPlayerId();
+        String heroId = createHero(strangerId, "Thorin");
+
+        HttpResponse<String> response = selectHero(lobbyId, strangerId, strangerId, heroBody(heroId));
+
+        assertEquals(404, response.statusCode());
+        assertTrue(response.body().contains("\"error\":\"PLAYER_NOT_IN_LOBBY\""));
+    }
+
+    @Test
+    void givenNoToken_whenSelectingHero_thenReturnsUnauthorized() throws Exception {
+        String playerId = newPlayerId();
+        String lobbyId = lobbyIdOf(createLobby(playerId));
+        HttpRequest request = HttpRequest.newBuilder(playerHeroUri(lobbyId, playerId))
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(heroBody(createHero(playerId, "Thorin"))))
+                .build();
+
+        HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(401, response.statusCode());
+    }
+
+    private static URI playerHeroUri(String lobbyId, String playerId) {
+        return URI.create(lobbiesUri + "/" + lobbyId + "/players/" + playerId + "/hero");
+    }
+
+    private static String heroBody(String heroId) {
+        return "{\"heroId\":\"" + heroId + "\"}";
+    }
+
+    private static HttpResponse<String> selectHero(String lobbyId, String playerId, String requesterId, String body)
+            throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(playerHeroUri(lobbyId, playerId))
+                .header("Authorization", ACCOUNTS.get(requesterId).authorization())
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String createHero(String playerId, String name) throws Exception {
+        String body = "{\"name\":\"" + name + " " + lettersOf(UUID.randomUUID().toString()) + "\","
+                + "\"species\":\"DWARF\",\"heroClass\":\"WARRIOR\","
+                + "\"abilityScores\":{\"strength\":10,\"dexterity\":10,\"constitution\":16,"
+                + "\"intelligence\":10,\"wisdom\":10,\"charisma\":10}}";
+        HttpRequest request = HttpRequest.newBuilder(lobbiesUri.resolve("/players/" + playerId + "/heroes"))
+                .header("Authorization", ACCOUNTS.get(playerId).authorization())
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(201, response.statusCode());
+        return HttpTestAccounts.json(response.body()).getString("id");
+    }
+
+    private static String lettersOf(String text) {
+        StringBuilder letters = new StringBuilder();
+        for (char character : text.toCharArray()) {
+            if (Character.isLetter(character)) {
+                letters.append(character);
+            } else if (Character.isDigit(character)) {
+                letters.append((char) ('g' + (character - '0')));
+            }
+        }
+        return letters.substring(0, 12);
+    }
+
     private static HttpResponse<String> leave(String lobbyId, String playerId) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(lobbiesUri + "/" + lobbyId))
                 .header("Authorization", ACCOUNTS.get(playerId).authorization())

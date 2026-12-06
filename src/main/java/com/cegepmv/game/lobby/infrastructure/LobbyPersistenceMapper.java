@@ -1,11 +1,13 @@
 package com.cegepmv.game.lobby.infrastructure;
 
+import com.cegepmv.game.lobby.domain.HeroId;
 import com.cegepmv.game.lobby.domain.Lobby;
 import com.cegepmv.game.lobby.domain.LobbyId;
 import com.cegepmv.game.lobby.domain.LobbyState;
 import com.cegepmv.game.lobby.domain.Member;
 import com.cegepmv.game.lobby.domain.PlayerId;
 import com.cegepmv.game.lobby.domain.Pseudonym;
+import com.cegepmv.game.lobby.domain.SelectedHero;
 
 public class LobbyPersistenceMapper {
 
@@ -24,10 +26,19 @@ public class LobbyPersistenceMapper {
     }
 
     private MemberPersistenceModel toPersistence(Member member) {
-        return new MemberPersistenceModel(member.playerId().value(), member.pseudonym().value());
+        if (!member.hasSelectedHero()) {
+            return new MemberPersistenceModel(member.playerId().value(), member.pseudonym().value(), null, null);
+        }
+        return new MemberPersistenceModel(
+                member.playerId().value(),
+                member.pseudonym().value(),
+                member.hero().id().value(),
+                member.hero().name());
     }
 
     private Member toDomain(MemberPersistenceModel model) {
-        return new Member(new PlayerId(model.playerId()), new Pseudonym(model.pseudonym()));
+        SelectedHero hero =
+                model.heroId() == null ? null : new SelectedHero(new HeroId(model.heroId()), model.heroName());
+        return new Member(new PlayerId(model.playerId()), new Pseudonym(model.pseudonym()), hero);
     }
 }

@@ -128,6 +128,34 @@ Authorization: Bearer {{otherToken}}
 DELETE http://localhost:8080/lobbies/{{lobbyId}}
 Authorization: Bearer {{otherToken}}
 
+### L5 ✅ Sélectionner son héros (joueur1 pour lui-même) — attendu : 200 OK + lobby avec "hero": {id, name} sur son siège
+PUT http://localhost:8080/lobbies/{{lobbyId}}/players/{{playerId}}/hero
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"heroId": "{{heroId}}"}
+
+### L5 ❌ heroId manquant — attendu : 400 INVALID_REQUEST
+PUT http://localhost:8080/lobbies/{{lobbyId}}/players/{{playerId}}/hero
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### L5 ❌ Choisir pour un autre joueur — attendu : 403 FORBIDDEN
+PUT http://localhost:8080/lobbies/{{lobbyId}}/players/{{otherPlayerId}}/hero
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"heroId": "{{heroId}}"}
+
+### L5 ❌ Héros inexistant — attendu : 404 HERO_NOT_FOUND
+PUT http://localhost:8080/lobbies/{{lobbyId}}/players/{{playerId}}/hero
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"heroId": "00000000-0000-0000-0000-000000000000"}
+
 ### Créer un héros (#9) — créer d'abord un joueur et remplacer l'identifiant. Attendu : 201 + Location + héros.
 POST http://localhost:8080/players/{{playerId}}/heroes
 Authorization: Bearer {{token}}
