@@ -129,16 +129,13 @@ class LobbyHttpTest {
     }
 
     @Test
-    void givenOpenLobby_whenAnotherPlayerJoins_thenReturnsCreatedWithLocationAndTwoPlayers() throws Exception {
+    void givenOpenLobby_whenAnotherPlayerJoins_thenReturnsOkWithTwoPlayers() throws Exception {
         String lobbyId = lobbyIdOf(createLobby(newPlayerId()));
         String newcomerId = newPlayerId();
 
         HttpResponse<String> response = join(lobbyId, newcomerId);
 
-        assertEquals(201, response.statusCode());
-        assertEquals(
-                "/lobbies/" + lobbyId + "/players/" + newcomerId,
-                URI.create(response.headers().firstValue("Location").orElseThrow()).getPath());
+        assertEquals(200, response.statusCode());
         assertTrue(response.body().contains("\"availableSeats\":2"));
         assertTrue(response.body().contains("\"playerId\":\"" + newcomerId + "\""));
     }
@@ -194,23 +191,10 @@ class LobbyHttpTest {
         String playerId = newPlayerId();
         join(lobbyId, playerId);
 
-        HttpResponse<String> response = leave(lobbyId, playerId, playerId);
+        HttpResponse<String> response = leave(lobbyId, playerId);
 
         assertEquals(204, response.statusCode());
         assertTrue(get(URI.create(lobbiesUri + "/" + lobbyId), playerId).body().contains("\"availableSeats\":3"));
-    }
-
-    @Test
-    void givenAnotherPlayer_whenRemovingSomeone_thenReturnsForbidden() throws Exception {
-        String hostId = newPlayerId();
-        String lobbyId = lobbyIdOf(createLobby(hostId));
-        String playerId = newPlayerId();
-        join(lobbyId, playerId);
-
-        HttpResponse<String> response = leave(lobbyId, playerId, hostId);
-
-        assertEquals(403, response.statusCode());
-        assertTrue(response.body().contains("\"error\":\"FORBIDDEN\""));
     }
 
     @Test
@@ -218,7 +202,7 @@ class LobbyHttpTest {
         String lobbyId = lobbyIdOf(createLobby(newPlayerId()));
         String strangerId = newPlayerId();
 
-        HttpResponse<String> response = leave(lobbyId, strangerId, strangerId);
+        HttpResponse<String> response = leave(lobbyId, strangerId);
 
         assertEquals(404, response.statusCode());
         assertTrue(response.body().contains("\"error\":\"PLAYER_NOT_IN_LOBBY\""));
@@ -229,7 +213,7 @@ class LobbyHttpTest {
         String hostId = newPlayerId();
         String lobbyId = lobbyIdOf(createLobby(hostId));
 
-        leave(lobbyId, hostId, hostId);
+        leave(lobbyId, hostId);
 
         assertEquals(404, get(URI.create(lobbiesUri + "/" + lobbyId), hostId).statusCode());
         assertTrue(!get(lobbiesUri, hostId).body().contains(lobbyId));
@@ -242,21 +226,21 @@ class LobbyHttpTest {
         String otherId = newPlayerId();
         join(lobbyId, otherId);
 
-        leave(lobbyId, hostId, hostId);
+        leave(lobbyId, hostId);
 
         assertTrue(get(URI.create(lobbiesUri + "/" + lobbyId), otherId).body().contains("\"hostId\":\"" + otherId + "\""));
     }
 
-    private static HttpResponse<String> leave(String lobbyId, String playerId, String requesterId) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(lobbiesUri + "/" + lobbyId + "/players/" + playerId))
-                .header("Authorization", ACCOUNTS.get(requesterId).authorization())
+    private static HttpResponse<String> leave(String lobbyId, String playerId) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(lobbiesUri + "/" + lobbyId))
+                .header("Authorization", ACCOUNTS.get(playerId).authorization())
                 .DELETE()
                 .build();
         return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private static HttpResponse<String> join(String lobbyId, String playerId) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(lobbiesUri + "/" + lobbyId + "/players"))
+        HttpRequest request = HttpRequest.newBuilder(URI.create(lobbiesUri + "/" + lobbyId + "/join"))
                 .header("Authorization", ACCOUNTS.get(playerId).authorization())
                 .POST(HttpRequest.BodyPublishers.noBody())
                 .build();

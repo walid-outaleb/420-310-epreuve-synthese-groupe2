@@ -2,7 +2,6 @@ package com.cegepmv.game.lobby.api;
 
 import com.cegepmv.game.lobby.domain.exception.AlreadyInLobbyException;
 import com.cegepmv.game.lobby.domain.exception.AlreadyMemberException;
-import com.cegepmv.game.lobby.domain.exception.CannotRemoveAnotherPlayerException;
 import com.cegepmv.game.lobby.domain.exception.GameAlreadyStartedException;
 import com.cegepmv.game.lobby.domain.exception.LobbyException;
 import com.cegepmv.game.lobby.domain.exception.LobbyFullException;
@@ -25,8 +24,7 @@ public class LobbyExceptionMapper implements ExceptionMapper<LobbyException> {
                     LobbyFullException.class, 409,
                     GameAlreadyStartedException.class, 409,
                     LobbyNotFoundException.class, 404,
-                    PlayerNotInLobbyException.class, 404,
-                    CannotRemoveAnotherPlayerException.class, 403);
+                    PlayerNotInLobbyException.class, 404);
 
     @Override
     public Response toResponse(LobbyException exception) {
