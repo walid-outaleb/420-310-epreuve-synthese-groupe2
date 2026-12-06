@@ -116,21 +116,17 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/lobbies/inconnu
 Authorization: Bearer {{token}}
 
-### L3 ✅ Rejoindre un lobby : remplacer l'identifiant du lobby, utiliser le deuxième compte — attendu : 201 + Location + lobby à jour
-POST http://localhost:8080/lobbies/{{lobbyId}}/players
+### L3 ✅ Rejoindre un lobby : remplacer l'identifiant du lobby, utiliser le deuxième compte — attendu : 200 OK + lobby à jour
+POST http://localhost:8080/lobbies/{{lobbyId}}/join
 Authorization: Bearer {{otherToken}}
 
 ### L3 ❌ Rejoindre le même lobby deux fois — attendu : 409 ALREADY_MEMBER
-POST http://localhost:8080/lobbies/{{lobbyId}}/players
+POST http://localhost:8080/lobbies/{{lobbyId}}/join
 Authorization: Bearer {{otherToken}}
 
-### L4 ✅ Quitter un lobby (joueur2 se retire lui-même) — attendu : 204 No Content
-DELETE http://localhost:8080/lobbies/{{lobbyId}}/players/{{otherPlayerId}}
+### L4 ✅ Quitter un lobby (le lobby est supprimé quand il n'y a plus de joueur) — attendu : 204 No Content
+DELETE http://localhost:8080/lobbies/{{lobbyId}}
 Authorization: Bearer {{otherToken}}
-
-### L4 ❌ Retirer un autre joueur — attendu : 403 FORBIDDEN
-DELETE http://localhost:8080/lobbies/{{lobbyId}}/players/{{otherPlayerId}}
-Authorization: Bearer {{token}}
 
 ### Créer un héros (#9) — créer d'abord un joueur et remplacer l'identifiant. Attendu : 201 + Location + héros.
 POST http://localhost:8080/players/{{playerId}}/heroes

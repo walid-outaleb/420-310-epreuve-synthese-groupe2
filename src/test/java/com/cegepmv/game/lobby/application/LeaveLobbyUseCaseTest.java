@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.cegepmv.game.lobby.domain.Lobby;
 import com.cegepmv.game.lobby.domain.LobbyRepository;
-import com.cegepmv.game.lobby.domain.exception.CannotRemoveAnotherPlayerException;
 import com.cegepmv.game.lobby.domain.exception.LobbyNotFoundException;
 import com.cegepmv.game.lobby.infrastructure.InMemoryLobbyRepository;
 import com.cegepmv.game.lobby.infrastructure.LobbyPersistenceMapper;
@@ -29,7 +28,7 @@ class LeaveLobbyUseCaseTest {
         Lobby lobby = aLobby().withMemberCount(2).build();
         lobbyRepository.save(lobby);
 
-        leaveLobbyUseCase.execute(new LeaveLobbyCommand(lobby.id().value(), "p-2", "p-2"));
+        leaveLobbyUseCase.execute(new LeaveLobbyCommand(lobby.id().value(), "p-2"));
 
         assertEquals(1, lobbyRepository.fetchById(lobby.id()).members().size());
     }
@@ -39,7 +38,7 @@ class LeaveLobbyUseCaseTest {
         Lobby lobby = aLobby().withMemberCount(2).build();
         lobbyRepository.save(lobby);
 
-        leaveLobbyUseCase.execute(new LeaveLobbyCommand(lobby.id().value(), "p-1", "p-1"));
+        leaveLobbyUseCase.execute(new LeaveLobbyCommand(lobby.id().value(), "p-1"));
 
         assertEquals("p-2", lobbyRepository.fetchById(lobby.id()).hostId().value());
     }
@@ -49,18 +48,9 @@ class LeaveLobbyUseCaseTest {
         Lobby lobby = aLobby().withMemberCount(1).build();
         lobbyRepository.save(lobby);
 
-        leaveLobbyUseCase.execute(new LeaveLobbyCommand(lobby.id().value(), "p-1", "p-1"));
+        leaveLobbyUseCase.execute(new LeaveLobbyCommand(lobby.id().value(), "p-1"));
 
         assertThrows(LobbyNotFoundException.class, () -> lobbyRepository.fetchById(lobby.id()));
         assertEquals(false, lobbyRepository.isMemberOfOpenLobby(lobby.hostId()));
-    }
-
-    @Test
-    void givenAnotherPlayerAsRequester_whenRemovingSomeone_thenThrowsForbidden() {
-        Lobby lobby = aLobby().withMemberCount(2).build();
-        lobbyRepository.save(lobby);
-        LeaveLobbyCommand command = new LeaveLobbyCommand(lobby.id().value(), "p-2", "p-1");
-
-        assertThrows(CannotRemoveAnotherPlayerException.class, () -> leaveLobbyUseCase.execute(command));
     }
 }
