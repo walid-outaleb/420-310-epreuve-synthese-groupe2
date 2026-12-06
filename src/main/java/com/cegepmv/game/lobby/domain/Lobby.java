@@ -3,13 +3,17 @@ package com.cegepmv.game.lobby.domain;
 import com.cegepmv.game.lobby.domain.exception.AlreadyMemberException;
 import com.cegepmv.game.lobby.domain.exception.GameAlreadyStartedException;
 import com.cegepmv.game.lobby.domain.exception.LobbyFullException;
+import com.cegepmv.game.lobby.domain.exception.NotEnoughPlayersException;
+import com.cegepmv.game.lobby.domain.exception.NotHostException;
 import com.cegepmv.game.lobby.domain.exception.PlayerNotInLobbyException;
+import com.cegepmv.game.lobby.domain.exception.PlayersNotReadyException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 public class Lobby {
 
+    public static final int MINIMUM_PLAYERS = 2;
     public static final int MAXIMUM_PLAYERS = 4;
 
     private final LobbyId id;
@@ -57,6 +61,22 @@ public class Lobby {
             throw new PlayerNotInLobbyException();
         }
         members.set(index, members.get(index).selecting(hero));
+    }
+
+    public void start(PlayerId requesterId) {
+        if (!hostId().equals(requesterId)) {
+            throw new NotHostException();
+        }
+        if (state == LobbyState.STARTED) {
+            throw new GameAlreadyStartedException();
+        }
+        if (members.size() < MINIMUM_PLAYERS) {
+            throw new NotEnoughPlayersException();
+        }
+        if (!everyMemberHasSelectedHero()) {
+            throw new PlayersNotReadyException();
+        }
+        state = LobbyState.STARTED;
     }
 
     public boolean everyMemberHasSelectedHero() {

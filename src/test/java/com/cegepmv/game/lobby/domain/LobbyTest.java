@@ -11,7 +11,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.cegepmv.game.lobby.domain.exception.AlreadyMemberException;
 import com.cegepmv.game.lobby.domain.exception.GameAlreadyStartedException;
 import com.cegepmv.game.lobby.domain.exception.LobbyFullException;
+import com.cegepmv.game.lobby.domain.exception.NotEnoughPlayersException;
+import com.cegepmv.game.lobby.domain.exception.NotHostException;
 import com.cegepmv.game.lobby.domain.exception.PlayerNotInLobbyException;
+import com.cegepmv.game.lobby.domain.exception.PlayersNotReadyException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -141,5 +144,64 @@ class LobbyTest {
         Lobby lobby = aLobby().withMembers(List.of(memberWithHero(1, "h-1"), memberNumber(2))).build();
 
         assertFalse(lobby.everyMemberHasSelectedHero());
+    }
+
+    @Test
+    void givenHostAndEveryoneReady_whenStarting_thenLobbyIsStarted() {
+        Lobby lobby = aLobby().withMembers(List.of(memberWithHero(1, "h-1"), memberWithHero(2, "h-2"))).build();
+
+        lobby.start(memberNumber(1).playerId());
+
+        assertEquals(LobbyState.STARTED, lobby.state());
+    }
+
+    @Test
+    void givenNonHost_whenStarting_thenThrowsNotHost() {
+        Lobby lobby = aLobby().withMembers(List.of(memberWithHero(1, "h-1"), memberWithHero(2, "h-2"))).build();
+
+        assertThrows(NotHostException.class, () -> lobby.start(memberNumber(2).playerId()));
+    }
+
+    @Test
+    void givenHostAlone_whenStarting_thenThrowsNotEnoughPlayersAndLobbyStaysOpen() {
+        Lobby lobby = aLobby().withMembers(List.of(memberWithHero(1, "h-1"))).build();
+
+        assertThrows(NotEnoughPlayersException.class, () -> lobby.start(memberNumber(1).playerId()));
+        assertEquals(LobbyState.OPEN, lobby.state());
+        assertTrue(lobby.acceptsPlayers());
+    }
+
+    @Test
+    void givenMemberWithoutHero_whenStarting_thenThrowsPlayersNotReady() {
+        Lobby lobby = aLobby().withMembers(List.of(memberWithHero(1, "h-1"), memberNumber(2))).build();
+
+        assertThrows(PlayersNotReadyException.class, () -> lobby.start(memberNumber(1).playerId()));
+        assertEquals(LobbyState.OPEN, lobby.state());
+    }
+
+    @Test
+    void givenStartedLobby_whenStartingAgain_thenThrowsGameAlreadyStarted() {
+        Lobby lobby =
+                aLobby().withState(LobbyState.STARTED)
+                        .withMembers(List.of(memberWithHero(1, "h-1"), memberWithHero(2, "h-2")))
+                        .build();
+
+        assertThrows(GameAlreadyStartedException.class, () -> lobby.start(memberNumber(1).playerId()));
+    }
+
+    @Test
+    void givenFourReadyMembers_whenStarting_thenLobbyIsStarted() {
+        Lobby lobby =
+                aLobby().withMembers(
+                                List.of(
+                                        memberWithHero(1, "h-1"),
+                                        memberWithHero(2, "h-2"),
+                                        memberWithHero(3, "h-3"),
+                                        memberWithHero(4, "h-4")))
+                        .build();
+
+        lobby.start(memberNumber(1).playerId());
+
+        assertEquals(LobbyState.STARTED, lobby.state());
     }
 }

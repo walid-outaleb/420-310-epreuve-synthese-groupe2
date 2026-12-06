@@ -1,5 +1,8 @@
 package com.cegepmv.game.config;
 
+import com.cegepmv.game.game.GameInstaller;
+import com.cegepmv.game.game.infrastructure.LobbyModuleGateway;
+import com.cegepmv.game.game.infrastructure.HeroModuleGateway;
 import com.cegepmv.game.lobby.LobbyInstaller;
 import com.cegepmv.game.lobby.infrastructure.RegisteredHeroGateway;
 import com.cegepmv.game.lobby.infrastructure.RegisteredPlayerGateway;
@@ -25,7 +28,13 @@ public final class ApplicationContext {
 
         PlayerRepository players = new InMemoryPlayerRepository();
         HeroRepository heroes = new InMemoryHeroRepository();
-        new LobbyInstaller(new RegisteredPlayerGateway(players), new RegisteredHeroGateway(heroes)).install(resourceConfig);
+        LobbyInstaller lobbyInstaller =
+                new LobbyInstaller(new RegisteredPlayerGateway(players), new RegisteredHeroGateway(heroes));
+        lobbyInstaller.install(resourceConfig);
+        new GameInstaller(
+                        new LobbyModuleGateway(lobbyInstaller.startLobbyUseCase()),
+                        new HeroModuleGateway(heroes))
+                .install(resourceConfig);
         new PlayerInstaller(players, passwords).install(resourceConfig);
         new HeroInstaller(id -> players.findById(id).isPresent(), heroes).install(resourceConfig);
         new SessionInstaller(players, passwords, new InMemorySessionRepository()).install(resourceConfig);

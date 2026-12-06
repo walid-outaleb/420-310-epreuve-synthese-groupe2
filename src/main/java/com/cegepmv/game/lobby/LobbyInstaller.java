@@ -12,6 +12,7 @@ import com.cegepmv.game.lobby.application.LeaveLobbyUseCase;
 import com.cegepmv.game.lobby.application.ListOpenLobbiesUseCase;
 import com.cegepmv.game.lobby.application.LobbyOutputMapper;
 import com.cegepmv.game.lobby.application.SelectHeroUseCase;
+import com.cegepmv.game.lobby.application.StartLobbyUseCase;
 import com.cegepmv.game.lobby.domain.HeroGateway;
 import com.cegepmv.game.lobby.domain.LobbyFactory;
 import com.cegepmv.game.lobby.domain.LobbyRepository;
@@ -26,12 +27,18 @@ public class LobbyInstaller {
     private final PlayerGateway playerGateway;
     private final HeroGateway heroGateway;
     private final PlayerAuthentication playerAuthentication;
+    private final StartLobbyUseCase startLobbyUseCase;
 
     public LobbyInstaller(PlayerGateway playerGateway, HeroGateway heroGateway) {
         this.lobbyRepository = new InMemoryLobbyRepository(new LobbyPersistenceMapper());
         this.playerGateway = playerGateway;
         this.heroGateway = heroGateway;
         this.playerAuthentication = new SecurityContextPlayerAuthentication();
+        this.startLobbyUseCase = new StartLobbyUseCase(lobbyRepository);
+    }
+
+    public StartLobbyUseCase startLobbyUseCase() {
+        return startLobbyUseCase;
     }
 
     public void install(ResourceConfig resourceConfig) {
