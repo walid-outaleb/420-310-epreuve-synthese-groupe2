@@ -2,8 +2,11 @@ package com.cegepmv.game.lobby.domain;
 
 import static com.cegepmv.game.lobby.domain.LobbyBuilder.aLobby;
 import static com.cegepmv.game.lobby.domain.LobbyBuilder.memberNumber;
+import static com.cegepmv.game.lobby.domain.LobbyBuilder.memberWithHero;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.cegepmv.game.lobby.domain.exception.AlreadyMemberException;
 import com.cegepmv.game.lobby.domain.exception.GameAlreadyStartedException;
@@ -85,5 +88,58 @@ class LobbyTest {
         Lobby lobby = aLobby().withState(LobbyState.STARTED).withMemberCount(2).build();
 
         assertThrows(GameAlreadyStartedException.class, () -> lobby.leave(memberNumber(2).playerId()));
+    }
+
+    @Test
+    void givenMember_whenSelectingHero_thenOnlyHisSeatShowsTheHero() {
+        Lobby lobby = aLobby().withMemberCount(2).build();
+        SelectedHero hero = new SelectedHero(new HeroId("h-1"), "Thorin");
+
+        lobby.selectHero(memberNumber(2).playerId(), hero);
+
+        assertEquals(hero, lobby.members().get(1).hero());
+        assertFalse(lobby.members().get(0).hasSelectedHero());
+    }
+
+    @Test
+    void givenMemberWithHero_whenSelectingAnotherHero_thenNewSelectionReplacesPrevious() {
+        Lobby lobby = aLobby().withMembers(List.of(memberWithHero(1, "h-1"))).build();
+        SelectedHero other = new SelectedHero(new HeroId("h-2"), "Eldrin");
+
+        lobby.selectHero(memberNumber(1).playerId(), other);
+
+        assertEquals(other, lobby.members().getFirst().hero());
+    }
+
+    @Test
+    void givenNonMember_whenSelectingHero_thenThrowsPlayerNotInLobby() {
+        Lobby lobby = aLobby().withMemberCount(2).build();
+
+        assertThrows(
+                PlayerNotInLobbyException.class,
+                () -> lobby.selectHero(memberNumber(9).playerId(), new SelectedHero(new HeroId("h-1"), "Thorin")));
+    }
+
+    @Test
+    void givenStartedLobby_whenSelectingHero_thenThrowsGameAlreadyStarted() {
+        Lobby lobby = aLobby().withState(LobbyState.STARTED).withMemberCount(2).build();
+
+        assertThrows(
+                GameAlreadyStartedException.class,
+                () -> lobby.selectHero(memberNumber(1).playerId(), new SelectedHero(new HeroId("h-1"), "Thorin")));
+    }
+
+    @Test
+    void givenEveryMemberHasHero_whenAskingIfReady_thenTrue() {
+        Lobby lobby = aLobby().withMembers(List.of(memberWithHero(1, "h-1"), memberWithHero(2, "h-2"))).build();
+
+        assertTrue(lobby.everyMemberHasSelectedHero());
+    }
+
+    @Test
+    void givenOneMemberWithoutHero_whenAskingIfReady_thenFalse() {
+        Lobby lobby = aLobby().withMembers(List.of(memberWithHero(1, "h-1"), memberNumber(2))).build();
+
+        assertFalse(lobby.everyMemberHasSelectedHero());
     }
 }

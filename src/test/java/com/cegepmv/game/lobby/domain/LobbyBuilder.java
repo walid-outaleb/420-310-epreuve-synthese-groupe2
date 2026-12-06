@@ -28,12 +28,21 @@ public class LobbyBuilder {
         return this;
     }
 
+    public LobbyBuilder withMembers(List<Member> members) {
+        this.members = new ArrayList<>(members);
+        return this;
+    }
+
     public Lobby build() {
         return new Lobby(id, state, members);
     }
 
     public static Member memberNumber(int number) {
         return new Member(new PlayerId("p-" + number), new Pseudonym("Player" + number));
+    }
+
+    public static Member memberWithHero(int number, String heroId) {
+        return memberNumber(number).selecting(new SelectedHero(new HeroId(heroId), "Hero" + number));
     }
 
     private static List<Member> memberList(int count) {

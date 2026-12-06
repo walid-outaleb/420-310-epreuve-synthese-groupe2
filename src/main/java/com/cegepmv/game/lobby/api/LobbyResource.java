@@ -10,11 +10,15 @@ import com.cegepmv.game.lobby.application.LeaveLobbyCommand;
 import com.cegepmv.game.lobby.application.LeaveLobbyUseCase;
 import com.cegepmv.game.lobby.application.ListOpenLobbiesUseCase;
 import com.cegepmv.game.lobby.application.LobbyOutput;
+import com.cegepmv.game.lobby.application.SelectHeroCommand;
+import com.cegepmv.game.lobby.application.SelectHeroUseCase;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.SecurityContext;
@@ -33,6 +37,7 @@ public class LobbyResource {
     private final GetLobbyUseCase getLobbyUseCase;
     private final JoinLobbyUseCase joinLobbyUseCase;
     private final LeaveLobbyUseCase leaveLobbyUseCase;
+    private final SelectHeroUseCase selectHeroUseCase;
     private final PlayerAuthentication playerAuthentication;
 
     public LobbyResource(
@@ -41,12 +46,14 @@ public class LobbyResource {
             GetLobbyUseCase getLobbyUseCase,
             JoinLobbyUseCase joinLobbyUseCase,
             LeaveLobbyUseCase leaveLobbyUseCase,
+            SelectHeroUseCase selectHeroUseCase,
             PlayerAuthentication playerAuthentication) {
         this.createLobbyUseCase = createLobbyUseCase;
         this.listOpenLobbiesUseCase = listOpenLobbiesUseCase;
         this.getLobbyUseCase = getLobbyUseCase;
         this.joinLobbyUseCase = joinLobbyUseCase;
         this.leaveLobbyUseCase = leaveLobbyUseCase;
+        this.selectHeroUseCase = selectHeroUseCase;
         this.playerAuthentication = playerAuthentication;
     }
 
@@ -98,5 +105,22 @@ public class LobbyResource {
         leaveLobbyUseCase.execute(new LeaveLobbyCommand(lobbyId, playerId));
 
         return Response.noContent().build();
+    }
+
+    @PUT
+    @Path("/{lobbyId}/players/{playerId}/hero")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response selectHero(
+            @PathParam("lobbyId") String lobbyId,
+            @PathParam("playerId") String playerId,
+            String body,
+            @Context SecurityContext securityContext) {
+        String requesterId = playerAuthentication.authenticate(securityContext);
+
+        LobbyOutput lobby =
+                selectHeroUseCase.execute(
+                        new SelectHeroCommand(lobbyId, playerId, requesterId, SelectHeroRequest.parseHeroId(body)));
+
+        return Response.ok(LobbyResponse.from(lobby)).build();
     }
 }

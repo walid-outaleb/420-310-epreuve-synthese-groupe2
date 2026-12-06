@@ -48,6 +48,21 @@ public class Lobby {
         }
     }
 
+    public void selectHero(PlayerId playerId, SelectedHero hero) {
+        if (state == LobbyState.STARTED) {
+            throw new GameAlreadyStartedException();
+        }
+        int index = indexOf(playerId);
+        if (index < 0) {
+            throw new PlayerNotInLobbyException();
+        }
+        members.set(index, members.get(index).selecting(hero));
+    }
+
+    public boolean everyMemberHasSelectedHero() {
+        return members.stream().allMatch(Member::hasSelectedHero);
+    }
+
     public boolean hasMember(PlayerId playerId) {
         return members.stream().anyMatch(member -> member.playerId().equals(playerId));
     }
@@ -84,5 +99,14 @@ public class Lobby {
     @Override
     public int hashCode() {
         return id.hashCode();
+    }
+
+    private int indexOf(PlayerId playerId) {
+        for (int index = 0; index < members.size(); index++) {
+            if (members.get(index).playerId().equals(playerId)) {
+                return index;
+            }
+        }
+        return -1;
     }
 }

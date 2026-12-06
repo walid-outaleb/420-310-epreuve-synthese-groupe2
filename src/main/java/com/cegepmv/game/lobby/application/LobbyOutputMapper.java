@@ -23,6 +23,10 @@ public class LobbyOutputMapper {
     }
 
     private MemberOutput toOutput(Member member) {
-        return new MemberOutput(member.playerId().value(), member.pseudonym().value());
+        HeroOutput hero =
+                member.hasSelectedHero()
+                        ? new HeroOutput(member.hero().id().value(), member.hero().name())
+                        : null;
+        return new MemberOutput(member.playerId().value(), member.pseudonym().value(), hero);
     }
 }

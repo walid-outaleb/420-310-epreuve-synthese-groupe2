@@ -11,4 +11,6 @@ public interface LobbyRepository {
     List<Lobby> findAllAcceptingPlayers();
 
     boolean isMemberOfOpenLobby(PlayerId playerId);
+
+    boolean isHeroInGame(HeroId heroId);
 }

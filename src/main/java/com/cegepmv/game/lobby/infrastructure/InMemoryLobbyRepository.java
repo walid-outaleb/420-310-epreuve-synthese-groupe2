@@ -1,5 +1,6 @@
 package com.cegepmv.game.lobby.infrastructure;
 
+import com.cegepmv.game.lobby.domain.HeroId;
 import com.cegepmv.game.lobby.domain.Lobby;
 import com.cegepmv.game.lobby.domain.LobbyId;
 import com.cegepmv.game.lobby.domain.LobbyRepository;
@@ -48,5 +49,13 @@ public class InMemoryLobbyRepository implements LobbyRepository {
                 .filter(lobby -> lobby.state().equals(LobbyState.OPEN.name()))
                 .flatMap(lobby -> lobby.members().stream())
                 .anyMatch(member -> member.playerId().equals(playerId.value()));
+    }
+
+    @Override
+    public boolean isHeroInGame(HeroId heroId) {
+        return lobbies.values().stream()
+                .filter(lobby -> lobby.state().equals(LobbyState.STARTED.name()))
+                .flatMap(lobby -> lobby.members().stream())
+                .anyMatch(member -> heroId.value().equals(member.heroId()));
     }
 }

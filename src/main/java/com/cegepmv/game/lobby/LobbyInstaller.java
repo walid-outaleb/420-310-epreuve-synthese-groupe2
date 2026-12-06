@@ -11,6 +11,8 @@ import com.cegepmv.game.lobby.application.JoinLobbyUseCase;
 import com.cegepmv.game.lobby.application.LeaveLobbyUseCase;
 import com.cegepmv.game.lobby.application.ListOpenLobbiesUseCase;
 import com.cegepmv.game.lobby.application.LobbyOutputMapper;
+import com.cegepmv.game.lobby.application.SelectHeroUseCase;
+import com.cegepmv.game.lobby.domain.HeroGateway;
 import com.cegepmv.game.lobby.domain.LobbyFactory;
 import com.cegepmv.game.lobby.domain.LobbyRepository;
 import com.cegepmv.game.lobby.domain.PlayerGateway;
@@ -22,11 +24,13 @@ public class LobbyInstaller {
 
     private final LobbyRepository lobbyRepository;
     private final PlayerGateway playerGateway;
+    private final HeroGateway heroGateway;
     private final PlayerAuthentication playerAuthentication;
 
-    public LobbyInstaller(PlayerGateway playerGateway) {
+    public LobbyInstaller(PlayerGateway playerGateway, HeroGateway heroGateway) {
         this.lobbyRepository = new InMemoryLobbyRepository(new LobbyPersistenceMapper());
         this.playerGateway = playerGateway;
+        this.heroGateway = heroGateway;
         this.playerAuthentication = new SecurityContextPlayerAuthentication();
     }
 
@@ -40,6 +44,8 @@ public class LobbyInstaller {
         JoinLobbyUseCase joinLobbyUseCase =
                 new JoinLobbyUseCase(lobbyRepository, playerGateway, outputMapper);
         LeaveLobbyUseCase leaveLobbyUseCase = new LeaveLobbyUseCase(lobbyRepository);
+        SelectHeroUseCase selectHeroUseCase =
+                new SelectHeroUseCase(lobbyRepository, heroGateway, outputMapper);
 
         resourceConfig.register(
                 new LobbyResource(
@@ -48,6 +54,7 @@ public class LobbyInstaller {
                         getLobbyUseCase,
                         joinLobbyUseCase,
                         leaveLobbyUseCase,
+                        selectHeroUseCase,
                         playerAuthentication));
         resourceConfig.register(new LobbyExceptionMapper());
         resourceConfig.register(new NotAuthenticatedExceptionMapper());
