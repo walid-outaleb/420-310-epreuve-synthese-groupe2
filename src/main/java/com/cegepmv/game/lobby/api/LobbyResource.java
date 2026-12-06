@@ -88,13 +88,17 @@ public class LobbyResource {
     }
 
     @POST
-    @Path("/{lobbyId}/join")
-    public Response joinLobby(@PathParam("lobbyId") String lobbyId, @Context SecurityContext securityContext) {
+    @Path("/{lobbyId}/players")
+    public Response joinLobby(
+            @PathParam("lobbyId") String lobbyId,
+            @Context SecurityContext securityContext,
+            @Context UriInfo uriInfo) {
         String playerId = playerAuthentication.authenticate(securityContext);
 
         LobbyOutput lobby = joinLobbyUseCase.execute(new JoinLobbyCommand(lobbyId, playerId));
 
-        return Response.ok(LobbyResponse.from(lobby)).build();
+        URI location = uriInfo.getAbsolutePathBuilder().path(playerId).build();
+        return Response.created(location).entity(LobbyResponse.from(lobby)).build();
     }
 
     @DELETE

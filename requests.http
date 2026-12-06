@@ -118,12 +118,12 @@ Authorization: Bearer {{token}}
 GET http://localhost:8080/lobbies/inconnu
 Authorization: Bearer {{token}}
 
-### L3 ✅ Rejoindre un lobby : remplacer l'identifiant du lobby, utiliser le deuxième compte — attendu : 200 OK + lobby à jour
-POST http://localhost:8080/lobbies/{{lobbyId}}/join
+### L3 ✅ Rejoindre un lobby : remplacer l'identifiant du lobby, utiliser le deuxième compte — attendu : 201 Created + Location: /lobbies/{lobbyId}/players/{playerId} + lobby à jour
+POST http://localhost:8080/lobbies/{{lobbyId}}/players
 Authorization: Bearer {{otherToken}}
 
 ### L3 ❌ Rejoindre le même lobby deux fois — attendu : 409 ALREADY_MEMBER
-POST http://localhost:8080/lobbies/{{lobbyId}}/join
+POST http://localhost:8080/lobbies/{{lobbyId}}/players
 Authorization: Bearer {{otherToken}}
 
 ### L4 ✅ Quitter un lobby (le lobby est supprimé quand il n'y a plus de joueur) — attendu : 204 No Content

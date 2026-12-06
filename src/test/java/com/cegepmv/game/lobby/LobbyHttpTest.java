@@ -129,13 +129,16 @@ class LobbyHttpTest {
     }
 
     @Test
-    void givenOpenLobby_whenAnotherPlayerJoins_thenReturnsOkWithTwoPlayers() throws Exception {
+    void givenOpenLobby_whenAnotherPlayerJoins_thenReturnsCreatedWithLocationAndTwoPlayers() throws Exception {
         String lobbyId = lobbyIdOf(createLobby(newPlayerId()));
         String newcomerId = newPlayerId();
 
         HttpResponse<String> response = join(lobbyId, newcomerId);
 
-        assertEquals(200, response.statusCode());
+        assertEquals(201, response.statusCode());
+        assertEquals(
+                "/lobbies/" + lobbyId + "/players/" + newcomerId,
+                URI.create(response.headers().firstValue("Location").orElseThrow()).getPath());
         assertTrue(response.body().contains("\"availableSeats\":2"));
         assertTrue(response.body().contains("\"playerId\":\"" + newcomerId + "\""));
     }
@@ -408,7 +411,7 @@ class LobbyHttpTest {
     }
 
     private static HttpResponse<String> join(String lobbyId, String playerId) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(lobbiesUri + "/" + lobbyId + "/join"))
+        HttpRequest request = HttpRequest.newBuilder(URI.create(lobbiesUri + "/" + lobbyId + "/players"))
                 .header("Authorization", ACCOUNTS.get(playerId).authorization())
                 .POST(HttpRequest.BodyPublishers.noBody())
                 .build();
