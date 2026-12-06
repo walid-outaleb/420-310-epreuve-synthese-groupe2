@@ -2,8 +2,10 @@
 @otherPlayerId = 00000000-0000-0000-0000-000000000000
 @token = remplacer_par_le_jeton_du_joueur_1
 @otherToken = remplacer_par_le_jeton_du_joueur_2
+@thirdToken = remplacer_par_le_jeton_dun_joueur_hors_partie
 @lobbyId = 00000000-0000-0000-0000-000000000000
 @heroId = 00000000-0000-0000-0000-000000000000
+@gameId = 00000000-0000-0000-0000-000000000000
 
 ### Lobbys — démarrer le serveur (Main.java), puis cliquer sur ▶ à côté d'une requête.
 ### Créer deux comptes et se connecter (J1/J2) avant les requêtes protégées. Renseigner les variables ci-dessus.
@@ -202,4 +204,40 @@ Authorization: Bearer {{token}}
 
 ### Identifiant de joueur invalide — attendu : 400 INVALID_REQUEST.
 GET http://localhost:8080/players/invalide/heroes
+Authorization: Bearer {{token}}
+
+### L6 ✅ Lancer la partie (hôte, chaque membre a un héros, 2 à 4 joueurs) — attendu : 201 Created + Location: /games/{id} + la partie
+POST http://localhost:8080/lobbies/{{lobbyId}}/game
+Authorization: Bearer {{token}}
+
+### L6 ❌ Un seul joueur dans le lobby — attendu : 409 NOT_ENOUGH_PLAYERS (le lobby reste ouvert)
+POST http://localhost:8080/lobbies/{{lobbyId}}/game
+Authorization: Bearer {{token}}
+
+### L6 ❌ Un membre n'a pas de héros — attendu : 409 PLAYERS_NOT_READY
+POST http://localhost:8080/lobbies/{{lobbyId}}/game
+Authorization: Bearer {{token}}
+
+### L6 ❌ Le joueur n'est pas l'hôte — attendu : 403 NOT_HOST
+POST http://localhost:8080/lobbies/{{lobbyId}}/game
+Authorization: Bearer {{otherToken}}
+
+### L6 ❌ Partie déjà lancée — rejouer le lancement : 409 GAME_ALREADY_STARTED
+POST http://localhost:8080/lobbies/{{lobbyId}}/game
+Authorization: Bearer {{token}}
+
+### L6 ❌ Lobby inexistant — attendu : 404 LOBBY_NOT_FOUND
+POST http://localhost:8080/lobbies/inconnu/game
+Authorization: Bearer {{token}}
+
+### P2 ✅ Consulter une partie (joueur de la partie) — attendu : 200 + état, gagnant, héros (nom, joueur, niveau, points de vie)
+GET http://localhost:8080/games/{{gameId}}
+Authorization: Bearer {{otherToken}}
+
+### P2 ❌ Joueur qui n'est pas dans la partie — attendu : 403 FORBIDDEN
+GET http://localhost:8080/games/{{gameId}}
+Authorization: Bearer {{thirdToken}}
+
+### P2 ❌ Partie inexistante — attendu : 404 GAME_NOT_FOUND
+GET http://localhost:8080/games/00000000-0000-0000-0000-000000000000
 Authorization: Bearer {{token}}
