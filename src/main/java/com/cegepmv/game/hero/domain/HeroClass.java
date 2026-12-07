@@ -50,6 +50,10 @@ public enum HeroClass {
         return startingArmorId;
     }
 
+    public int hitPointsPerLevel(AbilityScores abilities) {
+        return Math.max(1, baseHitPoints / 2 + AbilityScores.modifier(abilities.constitution()));
+    }
+
     public int maxHitPointsAtLevelOne(AbilityScores abilities) {
         return Math.max(1, baseHitPoints + AbilityScores.modifier(abilities.constitution()));
     }

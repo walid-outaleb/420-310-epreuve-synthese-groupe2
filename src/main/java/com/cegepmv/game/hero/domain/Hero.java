@@ -13,6 +13,8 @@ public class Hero {
 
     private static final int STARTING_LEVEL = 1;
     private static final int STARTING_EXPERIENCE = 0;
+    private static final int EXPERIENCE_PER_ELIMINATION = 300;
+    private static final int[] LEVEL_THRESHOLDS = {0, 300, 900, 2700, 6500};
 
     private final UUID id;
     private final UUID playerId;
@@ -116,6 +118,15 @@ public class Hero {
 
     public void addToInventory(ItemRef item) {
         inventory.add(item);
+    }
+
+    public int awardEliminationExperience() {
+        experience = Math.addExact(experience, EXPERIENCE_PER_ELIMINATION);
+        while (level < LEVEL_THRESHOLDS.length && experience >= LEVEL_THRESHOLDS[level]) {
+            hitPoints = hitPoints.increasedBy(heroClass.hitPointsPerLevel(abilities));
+            level++;
+        }
+        return EXPERIENCE_PER_ELIMINATION;
     }
 
     public boolean belongsTo(UUID candidatePlayerId) {
