@@ -37,6 +37,21 @@ public class Game {
         return participants.stream().anyMatch(participant -> participant.isPlayedBy(playerId));
     }
 
+    public boolean involves(String heroId) {
+        return participants.stream().anyMatch(participant -> participant.heroId().equals(heroId));
+    }
+
+    public boolean isInProgress() {
+        return state == GameState.IN_PROGRESS;
+    }
+
+    public Game finish(String winnerHeroId) {
+        if (!involves(winnerHeroId)) {
+            throw new IllegalArgumentException("The winner must be a hero of the game");
+        }
+        return new Game(id, lobbyId, mode, GameState.FINISHED, winnerHeroId, participants);
+    }
+
     public GameId id() {
         return id;
     }

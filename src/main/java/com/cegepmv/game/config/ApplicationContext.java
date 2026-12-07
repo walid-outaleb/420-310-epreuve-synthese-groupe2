@@ -35,7 +35,8 @@ public final class ApplicationContext {
                 new LobbyInstaller(new RegisteredPlayerGateway(players), new RegisteredHeroGateway(heroes));
         lobbyInstaller.install(resourceConfig);
         new GameInstaller(
-                        new LobbyModuleGateway(lobbyInstaller.startLobbyUseCase()),
+                        new LobbyModuleGateway(
+                                lobbyInstaller.startLobbyUseCase(), lobbyInstaller.closeLobbyUseCase()),
                         new HeroModuleGateway(heroes))
                 .install(resourceConfig);
         EquipmentInstaller equipmentInstaller = new EquipmentInstaller();

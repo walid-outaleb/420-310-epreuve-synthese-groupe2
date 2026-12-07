@@ -27,19 +27,32 @@ class StartGameUseCaseTest {
     void createUseCase() {
         gameRepository = new InMemoryGameRepository();
         LobbyGateway lobbyGateway =
-                (lobbyId, requesterId) -> {
-                    if (!requesterId.equals("p-1")) {
-                        throw new NotHostException();
+                new LobbyGateway() {
+                    @Override
+                    public StartedLobby startLobby(String lobbyId, String requesterId) {
+                        if (!requesterId.equals("p-1")) {
+                            throw new NotHostException();
+                        }
+                        return new StartedLobby(
+                                lobbyId,
+                                List.of(new LobbyParticipant("p-1", "h-1"), new LobbyParticipant("p-2", "h-2")));
                     }
-                    return new StartedLobby(
-                            lobbyId,
-                            List.of(new LobbyParticipant("p-1", "h-1"), new LobbyParticipant("p-2", "h-2")));
+
+                    @Override
+                    public void closeLobby(String lobbyId) {}
                 };
         HeroGateway heroGateway =
-                heroId -> heroId.equals("h-1") ? new HeroSnapshot("Thorin", 2, 24) : new HeroSnapshot("Eldrin", 1, 10);
+                heroId ->
+                        heroId.equals("h-1")
+                                ? new HeroSnapshot("Thorin", 2, 24, 24)
+                                : new HeroSnapshot("Eldrin", 1, 10, 10);
         startGameUseCase =
                 new StartGameUseCase(
-                        lobbyGateway, heroGateway, new GameFactory(), gameRepository, new GameOutputMapper());
+                        lobbyGateway,
+                        heroGateway,
+                        new GameFactory(),
+                        gameRepository,
+                        new GameOutputMapper(heroGateway));
     }
 
     @Test
