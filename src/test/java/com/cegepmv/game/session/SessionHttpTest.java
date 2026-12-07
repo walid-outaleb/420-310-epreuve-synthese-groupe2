@@ -55,21 +55,31 @@ class SessionHttpTest {
         var body = HttpTestAccounts.json(lobby.body());
         assertEquals(account.id(), body.getString("hostId"));
         assertEquals(account.pseudonym(), body.getJsonArray("players").getJsonObject(0).getString("pseudonym"));
-        assertEquals(200, get(URI.create(account.location() + "/heroes"), "Bearer " + token).statusCode());
+        assertEquals(200, get(playersUri.resolve("/heroes"), "Bearer " + token).statusCode());
     }
 
     @Test
     void protectedRoutesRejectUnauthenticatedRequestsAndOtherOwners() throws Exception {
         var owner = HttpTestAccounts.register(CLIENT, playersUri);
         var other = HttpTestAccounts.register(CLIENT, playersUri);
-        for (URI uri : new URI[]{owner.location(), URI.create(owner.location() + "/heroes"), playersUri.resolve("/lobbies")}) {
+        for (URI uri : new URI[]{owner.location(), playersUri.resolve("/heroes"), playersUri.resolve("/lobbies")}) {
             HttpResponse<String> missing = get(uri, null);
             assertEquals(401, missing.statusCode());
             assertEquals("NOT_AUTHENTICATED", HttpTestAccounts.json(missing.body()).getString("error"));
             assertEquals(401, get(uri, "Bearer invalid").statusCode());
         }
         assertEquals(403, get(owner.location(), other.authorization()).statusCode());
-        assertEquals(403, get(URI.create(owner.location() + "/heroes"), other.authorization()).statusCode());
+        String heroRequest = """
+                {"name":"Session Alia","species":"HUMAN","heroClass":"WARRIOR",
+                 "abilities":{"strength":10,"dexterity":10,"constitution":10,"intelligence":10,"wisdom":10,"charisma":10}}
+                """;
+        HttpResponse<String> created = CLIENT.send(HttpRequest.newBuilder(playersUri.resolve("/heroes"))
+                .header("Authorization", owner.authorization()).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(heroRequest)).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(201, created.statusCode());
+        URI heroLocation = URI.create(created.headers().firstValue("Location").orElseThrow());
+        assertEquals(200, get(heroLocation, owner.authorization()).statusCode());
+        assertEquals(403, get(heroLocation, other.authorization()).statusCode());
     }
 
     @Test
