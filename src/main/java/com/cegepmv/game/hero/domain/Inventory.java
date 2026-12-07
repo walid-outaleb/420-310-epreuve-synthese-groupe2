@@ -1,5 +1,6 @@
 package com.cegepmv.game.hero.domain;
 
+import com.cegepmv.game.hero.domain.exception.InventoryFullException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -15,6 +16,13 @@ public final class Inventory {
 
     public List<ItemRef> items() {
         return List.copyOf(items);
+    }
+
+    public void add(ItemRef item) {
+        if (items.size() >= MAXIMUM_ITEMS) {
+            throw new InventoryFullException();
+        }
+        items.add(item);
     }
 
     public boolean contains(String itemId) {

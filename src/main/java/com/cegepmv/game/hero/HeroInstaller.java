@@ -3,6 +3,7 @@ package com.cegepmv.game.hero;
 import com.cegepmv.game.hero.api.AccessViolationMapper;
 import com.cegepmv.game.hero.api.HeroExceptionMapper;
 import com.cegepmv.game.hero.api.HeroResource;
+import com.cegepmv.game.hero.application.AddToInventoryUseCase;
 import com.cegepmv.game.hero.application.CreateHeroUseCase;
 import com.cegepmv.game.hero.application.GetHeroUseCase;
 import com.cegepmv.game.hero.application.HeroOutputMapper;
@@ -30,7 +31,8 @@ public class HeroInstaller {
                 new HeroResource(
                         new CreateHeroUseCase(heroRepository, equipmentGateway, outputMapper),
                         new ListHeroesUseCase(heroRepository, outputMapper),
-                        new GetHeroUseCase(ownedHeroes, outputMapper)));
+                        new GetHeroUseCase(ownedHeroes, outputMapper),
+                        new AddToInventoryUseCase(ownedHeroes, heroRepository, equipmentGateway, outputMapper)));
         resourceConfig.register(new HeroExceptionMapper());
         resourceConfig.register(new AccessViolationMapper());
     }
