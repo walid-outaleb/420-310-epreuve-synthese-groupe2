@@ -182,6 +182,16 @@ catalogue à la fin de l'inventaire (maximum 10 objets, doublons permis) et reto
 Erreurs : `400 INVALID_REQUEST`, `403 FORBIDDEN`, `404 HERO_NOT_FOUND`, `404 EQUIPMENT_NOT_FOUND`,
 `409 ITEM_NOT_IN_INVENTORY` (objet absent de l'inventaire), `422 EQUIPMENT_NOT_ALLOWED` (interdit pour la classe ou mauvais type).
 
+**10 quater. Héros : utiliser une potion (H6)**
+
+`POST /heroes/{heroId}/item-uses` avec `{"equipmentId": "healing-potion"}` consomme une potion de
+l'inventaire et soigne `2d4 + 2` points de vie, sans dépasser le maximum. Réponse `200 OK` :
+`{"equipmentId", "healed", "hitPoints": {"current", "max"}}` où `healed` est le nombre de PV réellement rendus.
+Les dés passent par le port `Dice` (implémentation aléatoire `RandomDice`, remplaçable dans les tests).
+
+Erreurs : `400 INVALID_REQUEST`, `403 FORBIDDEN`, `404 HERO_NOT_FOUND`, `404 EQUIPMENT_NOT_FOUND`,
+`409 HERO_OUT_OF_COMBAT` (0 PV), `409 ITEM_NOT_IN_INVENTORY`, `422 ITEM_NOT_USABLE` (l'objet n'est pas une potion).
+
 **11. Héros et lobbys**
 
 Le module `lobby` accède aux héros par le port `HeroGateway` (adaptateur `RegisteredHeroGateway`)
