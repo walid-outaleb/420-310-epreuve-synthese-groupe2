@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 class HeroProgressionTest {
 
     @Test
-    void firstEliminationPromotesThorinToLevelTwo() {
+    void givenNewHero_whenFirstElimination_thenReachesLevelTwo() {
         Hero hero = aHero().build();
 
         assertEquals(300, hero.awardEliminationExperience());
@@ -17,7 +17,7 @@ class HeroProgressionTest {
     }
 
     @Test
-    void woundedHeroGainsBothCurrentAndMaximumHitPoints() {
+    void givenWoundedHero_whenLevelingUp_thenGainsCurrentAndMaximumHitPoints() {
         Hero hero = aHero().build();
         hero.takeDamage(7);
 
@@ -27,7 +27,7 @@ class HeroProgressionTest {
     }
 
     @Test
-    void accumulatesExperienceAndOnlyGainsHitPointsAtLevelThresholds() {
+    void givenSuccessiveEliminations_whenCrossingThresholds_thenGainsLevelsUpToFive() {
         Hero hero = aHero().build();
         award(hero, 2);
         assertProgress(hero, 600, 2, 24);
@@ -46,7 +46,7 @@ class HeroProgressionTest {
     }
 
     @Test
-    void rangerWithLowConstitutionGainsAtLeastOneHitPointPerLevel() {
+    void givenRangerWithLowConstitution_whenLevelingUp_thenGainsOneHitPoint() {
         Hero hero = aHero().ofClass(HeroClass.RANGER).ofSpecies(Species.ELF)
                 .withScores(new InitialAbilityScores(10, 10, 3, 10, 10, 10)).build();
         assertEquals(new HitPoints(6, 6), hero.hitPoints());

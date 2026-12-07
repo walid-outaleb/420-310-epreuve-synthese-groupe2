@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class HeroProgressionOutputTest {
 
     @Test
-    void updatedProgressIsAvailableThroughTheExistingHeroReadModel() {
+    void givenHeroWithNewExperience_whenReadingSheetAndSummary_thenShowsProgress() {
         var heroes = new InMemoryHeroRepository();
         Hero hero = aHero().build();
         heroes.save(hero);
