@@ -1,23 +1,25 @@
 package com.cegepmv.game.hero.domain;
 
+import com.cegepmv.game.hero.domain.exception.InvalidAbilityScoreException;
+
 public record InitialAbilityScores(
-        int strength, int dexterity, int constitution,
-        int intelligence, int wisdom, int charisma) {
+        int strength, int dexterity, int constitution, int intelligence, int wisdom, int charisma) {
+
     private static final int MINIMUM = 3;
     private static final int MAXIMUM = 18;
 
     public InitialAbilityScores {
-        validate("Force", strength);
-        validate("Dextérité", dexterity);
-        validate("Constitution", constitution);
-        validate("Intelligence", intelligence);
-        validate("Sagesse", wisdom);
-        validate("Charisme", charisma);
+        validate(strength);
+        validate(dexterity);
+        validate(constitution);
+        validate(intelligence);
+        validate(wisdom);
+        validate(charisma);
     }
 
-    private static void validate(String ability, int value) {
-        if (value < MINIMUM || value > MAXIMUM) {
-            throw new IllegalArgumentException(ability + " doit être comprise entre 3 et 18.");
+    private static void validate(int score) {
+        if (score < MINIMUM || score > MAXIMUM) {
+            throw new InvalidAbilityScoreException();
         }
     }
 }

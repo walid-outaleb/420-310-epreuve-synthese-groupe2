@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.cegepmv.game.player.FakePasswordHasher;
 import com.cegepmv.game.hero.domain.HeroClass;
-import com.cegepmv.game.hero.domain.InitialAbilityScores;
+import com.cegepmv.game.equipment.infrastructure.InMemoryEquipmentRepository;
+import com.cegepmv.game.hero.infrastructure.CatalogEquipmentGateway;
+import com.cegepmv.game.hero.application.HeroOutputMapper;
 import com.cegepmv.game.hero.domain.Species;
 import com.cegepmv.game.hero.application.CreateHeroCommand;
 import com.cegepmv.game.hero.application.CreateHeroUseCase;
@@ -122,11 +124,11 @@ class PlayerResourceTest {
             assertEquals(201, response.getStatus());
             UUID owner = UUID.fromString(((PlayerResponse) response.getEntity()).id);
             var heroes = new InMemoryHeroRepository();
-            var createHero = new CreateHeroUseCase(id -> repository.findById(id).isPresent(), heroes);
-            var hero = createHero.execute(new CreateHeroCommand(owner, "Ada", Species.HUMAN, HeroClass.MAGE,
-                    new InitialAbilityScores(10, 10, 10, 10, 10, 10)));
-            assertEquals(owner, hero.playerId());
-            assertEquals(hero, heroes.findById(hero.id()).orElseThrow());
+            var createHero = new CreateHeroUseCase(heroes, new CatalogEquipmentGateway(new InMemoryEquipmentRepository()), new HeroOutputMapper());
+            var hero = createHero.execute(new CreateHeroCommand(owner.toString(), "Ada", Species.HUMAN, HeroClass.WARRIOR,
+                    10, 10, 10, 10, 10, 10));
+            assertEquals(owner.toString(), hero.playerId());
+            assertEquals(owner, heroes.findById(UUID.fromString(hero.id())).orElseThrow().playerId());
         }
     }
 
