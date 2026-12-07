@@ -1,5 +1,7 @@
 package com.cegepmv.game.hero.domain;
 
+import com.cegepmv.game.hero.domain.exception.EquipmentNotAllowedException;
+import com.cegepmv.game.hero.domain.exception.ItemNotInInventoryException;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -59,6 +61,36 @@ public class Hero {
         HitPoints hitPoints = HitPoints.full(heroClass.maxHitPointsAtLevelOne(abilities));
         return new Hero(
                 UUID.randomUUID(), playerId, name, species, heroClass, abilities, hitPoints, startingWeapon, startingArmor);
+    }
+
+    public void equipWeapon(ItemRef item) {
+        requireInInventory(item);
+        if (!heroClass.allowsWeapon(item)) {
+            throw new EquipmentNotAllowedException();
+        }
+        weapon = item;
+    }
+
+    public void equipArmor(ItemRef item) {
+        requireInInventory(item);
+        if (!heroClass.allowsArmor(item)) {
+            throw new EquipmentNotAllowedException();
+        }
+        armor = item;
+    }
+
+    public void unequipWeapon() {
+        weapon = null;
+    }
+
+    public void unequipArmor() {
+        armor = null;
+    }
+
+    private void requireInInventory(ItemRef item) {
+        if (!inventory.contains(item.id())) {
+            throw new ItemNotInInventoryException();
+        }
     }
 
     public void addToInventory(ItemRef item) {

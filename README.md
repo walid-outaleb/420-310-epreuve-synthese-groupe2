@@ -173,6 +173,15 @@ catalogue à la fin de l'inventaire (maximum 10 objets, doublons permis) et reto
 - `404 HERO_NOT_FOUND` / `404 EQUIPMENT_NOT_FOUND`.
 - `409 INVENTORY_FULL` : l'inventaire contient déjà 10 objets.
 
+**10 ter. Héros : équiper et retirer (H7, H8)**
+
+- `PUT /heroes/{heroId}/weapon` et `PUT /heroes/{heroId}/armor` avec `{"equipmentId": "axe"}` équipent un objet déjà dans l'inventaire et retournent `200 OK` avec la fiche. L'objet reste dans l'inventaire.
+- `DELETE /heroes/{heroId}/weapon` et `DELETE /heroes/{heroId}/armor` retirent l'objet équipé (idempotent, `200 OK` avec la fiche, l'objet reste dans l'inventaire).
+- Armes du Guerrier : épée longue, hache, masse, dague, bâton ; armures : cuir, cotte de mailles. Armes du Rôdeur : arc, dague, épée longue ; armure : cuir.
+
+Erreurs : `400 INVALID_REQUEST`, `403 FORBIDDEN`, `404 HERO_NOT_FOUND`, `404 EQUIPMENT_NOT_FOUND`,
+`409 ITEM_NOT_IN_INVENTORY` (objet absent de l'inventaire), `422 EQUIPMENT_NOT_ALLOWED` (interdit pour la classe ou mauvais type).
+
 **11. Héros et lobbys**
 
 Le module `lobby` accède aux héros par le port `HeroGateway` (adaptateur `RegisteredHeroGateway`)
