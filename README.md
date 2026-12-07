@@ -113,118 +113,62 @@ contenant `pseudonym`, `email` et `password` (voir section 12). La réponse
 et retourne `id`, `pseudonym` et `email` au propriétaire (section 14). Un identifiant mal formé
 retourne `400`, un autre compte existant `403` et un joueur inconnu `404`.
 
-**8. Caractéristiques et espèces des héros**
+**8. Héros : création (H1)**
 
-Le module `hero/domain` distingue les valeurs choisies (entre 3 et 18 inclus)
-des valeurs finales après les ajustements d'espèce. Les six caractéristiques
-sont la Force, la Dextérité, la Constitution, l'Intelligence, la Sagesse et le
-Charisme.
-
-| Espèce | Ajustements |
-|---|---|
-| Humain | +1 aux six caractéristiques |
-| Elfe | +2 Dextérité, +1 Intelligence |
-| Nain | +2 Constitution, +1 Force |
-| Orc | +2 Force, +1 Constitution, -1 Intelligence |
-
-Une valeur finale supérieure à 20 est refusée. Le modificateur se calcule avec
-`Math.floorDiv(valeur - 10, 2)` : par exemple, 9 donne -1 et 7 donne -2.
-
-Décisions provisoires à confirmer avec le client : l'Intelligence d'un Orc
-peut descendre à 2 après sa pénalité ; un dépassement de 20 est refusé plutôt
-que plafonné (aucun des bonus actuels ne permet de dépasser 20 à partir de 18).
-Les tests du domaine couvrent les quatre espèces, les bornes et les modificateurs.
-La route de création des héros relève des issues #9 et #12.
-
-**9. Classes et statistiques initiales des héros**
-
-| Classe | PV de base | Magie maximale | Arme initiale | Armure initiale |
-|---|---:|---:|---|---|
-| Guerrier | 12 | 0 | Épée longue | Mailles |
-| Rôdeur | 10 | 0 | Arc | Cuir |
-| Mage | 6 | 10 | Bâton | Aucune |
-| Clerc | 10 | 8 | Masse | Mailles |
-
-`HeroClass.initialStatistics(AbilityScores)` calcule les PV maximum au
-niveau 1 : `max(1, PV de base + modificateur de Constitution)`. La Constitution
-utilisée est celle obtenue après l'ajustement d'espèce. Les PV et la magie
-actuels commencent à leur maximum, avec un niveau de 1 et 0 XP.
-
-`EquipmentRestrictions` représente les armes et armures autorisées et
-valide un choix d'équipement. **Provisoirement**, seules les combinaisons
-initiales explicitement connues sont autorisées. La liste complète des armes
-et armures permises par classe doit être confirmée avec le document du client
-avant d'utiliser cette règle pour le changement d'équipement en jeu.
-La question de savoir si les objets initiaux sont déjà équipés et comment ils
-sont comptés dans l'inventaire reste à clarifier. Ce module ne gère pas encore
-l'inventaire ni la création du héros par API (#9).
-
-**10. Créer un héros**
-
-Créer d'abord un joueur avec `POST /players` et récupérer son identifiant.
-Envoyer ensuite `POST /players/{playerId}/heroes` avec le type de contenu
-`application/json` et le corps suivant :
+`POST /heroes` avec un jeton Bearer valide et `Content-Type: application/json`.
+Le héros appartient au joueur authentifié.
 
 ```json
 {
-  "name": "Ada du Nord",
+  "name": "Thorin",
   "species": "DWARF",
   "heroClass": "WARRIOR",
-  "abilityScores": {
-    "strength": 10, "dexterity": 10, "constitution": 16,
-    "intelligence": 10, "wisdom": 10, "charisma": 10
+  "abilities": {
+    "strength": 15, "dexterity": 12, "constitution": 14,
+    "intelligence": 8, "wisdom": 10, "charisma": 10
   }
 }
 ```
 
-Espèces acceptées : `HUMAN`, `ELF`, `DWARF`, `ORC`. Classes acceptées :
-`WARRIOR`, `RANGER`, `MAGE`, `CLERIC`. Toutes les valeurs de caractéristiques
-sont requises et doivent être des entiers de 3 à 18 avant ajustement.
-Le serveur calcule les caractéristiques finales, les PV et la magie, le niveau,
-l'XP et l'équipement initial. Le nom comporte 2 à 30 lettres ou espaces
-(sans espace initial ou final) et est unique dans tout le système. Provisoirement,
-la casse et les espaces intérieurs sont significatifs ; les accents sont acceptés
-et les formes Unicode équivalentes sont normalisées en NFC. À confirmer avec le client.
+- Espèces : `HUMAN` (+1 partout), `ELF` (+2 DEX, +1 INT), `DWARF` (+1 FOR, +2 CON), `ORC` (+2 FOR, +1 CON, -1 INT).
+- Classes : `WARRIOR` (PV de base 12, épée longue et cotte de mailles) et `RANGER` (PV de base 10, arc et armure de cuir).
+- Caractéristiques choisies entre 3 et 18, bonus d'espèce ajoutés, plafond 20, modificateur = `floor((score - 10) / 2)`.
+- PV maximum = PV de base + modificateur de constitution (minimum 1). Le héros commence au niveau 1, 0 XP, PV au maximum.
+- L'équipement de départ est équipé et compte dans l'inventaire (maximum 10 objets, doublons permis).
+- Le nom compte 2 à 30 lettres ou espaces (accents permis), sans espace au début ni à la fin, unique sans tenir compte de la casse pour tous les joueurs.
 
-Réponse `201 Created` avec un en-tête `Location: /players/{playerId}/heroes/{heroId}`
-et un objet JSON contenant `id`, `playerId`, `name`, `species`, `heroClass`,
-`abilityScores` (finales), `level`, `xp`, `health`, `maxHealth`, `magic`,
-`maxMagic` et `equipment`. La consultation de cette adresse est décrite à la section 11.
-Les erreurs de création ont le format `{"error":"...","description":"..."}` :
+Réponse `201 Created` avec `Location: /heroes/{heroId}` et la fiche du héros.
 
-- `400 INVALID_REQUEST` : identifiant, corps ou règle de création invalide.
-- `404 PLAYER_NOT_FOUND` : le joueur n'existe pas.
-- `409 HERO_NAME_TAKEN` : nom déjà attribué, même à un autre joueur.
+Erreurs `{"error":"...","description":"..."}` :
 
-Le héros est conservé en mémoire. La création exige un jeton Bearer valide
-correspondant au joueur indiqué dans la route (voir section 13). Un autre
-compte existant retourne `403 FORBIDDEN`.
+- `400 INVALID_REQUEST` : JSON invalide, champ manquant, type invalide, espèce ou classe inconnue.
+- `401` : jeton absent ou invalide.
+- `409 HERO_NAME_TAKEN` : nom déjà utilisé.
+- `422 INVALID_HERO_NAME` : nom invalide.
+- `422 INVALID_ABILITY_SCORE` : caractéristique hors de 3 à 18.
 
-**11. Lister et consulter les héros**
+**9. Héros : liste (H2)**
 
-- `GET /players/{playerId}/heroes` retourne `200 OK` et un tableau des héros
-  appartenant au joueur, dans l'ordre de création. Un joueur existant sans
-  héros reçoit `[]`.
-- `GET /players/{playerId}/heroes/{heroId}` retourne `200 OK` et le héros
-  complet. L'adresse reçue dans `Location` après la création est utilisable.
-  La représentation est identique à celle de la création, y compris les PV,
-  la magie et l'équipement.
+`GET /heroes` retourne `200 OK` et un tableau `[{id, name, species, heroClass, level}]`
+des héros du joueur authentifié, du plus ancien au plus récent (`[]` s'il n'en a pas).
 
-Les deux routes lisent le même dépôt en mémoire que la création ; elles ne
-modifient pas les héros. Les réponses d'erreur ont le format
-`{"error":"...","description":"..."}` :
+**10. Héros : fiche (H3)**
 
-- `400 INVALID_REQUEST` : identifiant de joueur ou de héros mal formé.
-- `404 PLAYER_NOT_FOUND` : le joueur n'existe pas.
-- `404 HERO_NOT_FOUND` : le héros n'existe pas pour le joueur indiqué.
-  Cela couvre aussi un identifiant de héros associé à un autre joueur.
+`GET /heroes/{heroId}` retourne `200 OK` et la fiche :
+`id`, `playerId`, `name`, `species`, `heroClass`, `level`, `experience`,
+`abilities` (`strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma`,
+chacune `{score, modifier}`), `hitPoints {current, max}`, `weapon {id, name}` ou `null`,
+`armor {id, name}` ou `null` et `inventory [{id, name}]`.
 
-Les deux routes exigent un jeton Bearer valide. Le compte authentifié doit
-correspondre au `playerId` de la route ; un autre compte existant retourne
-`403 FORBIDDEN`.
-La sélection de héros dans les lobbys reste dans #20 : le dépôt partagé
-`HeroRepository` expose `findById` et `findByPlayerId` ; le futur adaptateur
-`HeroGateway` pourra s'appuyer sur le même dépôt dans `ApplicationContext`.
+- `403 FORBIDDEN` : le héros appartient à un autre joueur.
+- `404 HERO_NOT_FOUND` : héros inconnu ou identifiant mal formé.
+
+**11. Héros et lobbys**
+
+Le module `lobby` accède aux héros par le port `HeroGateway` (adaptateur `RegisteredHeroGateway`)
+et le module `game` par son propre `HeroGateway` (adaptateur `HeroModuleGateway`) ; les deux
+s'appuient sur le même `HeroRepository` dans `ApplicationContext`. Le module `hero` lit le
+catalogue d'équipement par le port `EquipmentGateway`.
 
 **12. Créer un compte joueur (J1)**
 
@@ -258,7 +202,7 @@ https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 Le dépôt en mémoire ne conserve que le hachage du mot de passe. Maven doit
 pouvoir télécharger cette nouvelle dépendance lors du premier build.
 
-Le joueur peut créer puis consulter ses héros avec l'identifiant de compte.
+Le joueur crée et consulte ses héros avec son jeton Bearer.
 L'authentification Bearer est décrite à la section 13 et la consultation du
 profil à la section 14. Ne pas exposer l'API sans transport sécurisé.
 
@@ -322,7 +266,7 @@ et la représentation du lobby à jour.
 - `409 ALREADY_IN_LOBBY` : le joueur est membre d'un autre lobby ouvert.
 - `409 GAME_ALREADY_STARTED` : la partie est déjà lancée.
 
-**15. Catalogue d'équipement (E1, E2)**
+**16. Catalogue d'équipement (E1, E2)**
 
 Le module `equipment` fournit un catalogue fixe de neuf objets du jeu, enregistré en mémoire. `GET /equipment` retourne le catalogue et `GET /equipment/{equipmentId}` retourne la fiche de l'objet. Les deux routes nécessitent un jeton Bearer. Un objet inconnu retourne `404 EQUIPMENT_NOT_FOUND`; sans jeton valide, `401 NOT_AUTHENTICATED`. Le catalogue n'est pas modifiable par les joueurs.
 

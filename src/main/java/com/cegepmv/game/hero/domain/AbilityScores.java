@@ -1,18 +1,24 @@
 package com.cegepmv.game.hero.domain;
 
 public record AbilityScores(
-        int strength, int dexterity, int constitution,
-        int intelligence, int wisdom, int charisma) {
+        int strength, int dexterity, int constitution, int intelligence, int wisdom, int charisma) {
+
     private static final int MAXIMUM = 20;
 
     public AbilityScores {
-        if (strength > MAXIMUM || dexterity > MAXIMUM || constitution > MAXIMUM
-                || intelligence > MAXIMUM || wisdom > MAXIMUM || charisma > MAXIMUM) {
-            throw new IllegalArgumentException("Une caractéristique ne peut pas dépasser 20.");
-        }
+        strength = capped(strength);
+        dexterity = capped(dexterity);
+        constitution = capped(constitution);
+        intelligence = capped(intelligence);
+        wisdom = capped(wisdom);
+        charisma = capped(charisma);
     }
 
-    public static int modifier(int value) {
-        return Math.floorDiv(value - 10, 2);
+    public static int modifier(int score) {
+        return Math.floorDiv(score - 10, 2);
+    }
+
+    private static int capped(int score) {
+        return Math.min(score, MAXIMUM);
     }
 }

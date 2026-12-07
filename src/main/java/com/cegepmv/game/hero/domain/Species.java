@@ -25,7 +25,7 @@ public enum Species {
     }
 
     public AbilityScores applyTo(InitialAbilityScores initial) {
-        Objects.requireNonNull(initial, "Les caractéristiques initiales sont requises.");
+        Objects.requireNonNull(initial);
         return new AbilityScores(
                 initial.strength() + strength,
                 initial.dexterity() + dexterity,

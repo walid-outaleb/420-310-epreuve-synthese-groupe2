@@ -85,8 +85,8 @@ class GameHttpTest {
 
         assertEquals(200, response.statusCode());
         assertEquals(gameId, HttpTestAccounts.json(response.body()).getString("id"));
-        assertFalse(response.body().contains("abilityScores"));
-        assertFalse(response.body().contains("equipment"));
+        assertFalse(response.body().contains("abilities"));
+        assertFalse(response.body().contains("inventory"));
     }
 
     @Test
@@ -307,10 +307,10 @@ class GameHttpTest {
         String body =
                 "{\"name\":\"" + name + " " + lettersOf(UUID.randomUUID().toString()) + "\","
                         + "\"species\":\"DWARF\",\"heroClass\":\"WARRIOR\","
-                        + "\"abilityScores\":{\"strength\":10,\"dexterity\":10,\"constitution\":16,"
+                        + "\"abilities\":{\"strength\":10,\"dexterity\":10,\"constitution\":16,"
                         + "\"intelligence\":10,\"wisdom\":10,\"charisma\":10}}";
         HttpRequest request =
-                HttpRequest.newBuilder(baseUri.resolve("/players/" + playerId + "/heroes"))
+                HttpRequest.newBuilder(baseUri.resolve("/heroes"))
                         .header("Authorization", ACCOUNTS.get(playerId).authorization())
                         .header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(body))

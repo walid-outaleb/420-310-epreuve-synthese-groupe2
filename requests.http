@@ -158,25 +158,38 @@ Content-Type: application/json
 
 {"heroId": "00000000-0000-0000-0000-000000000000"}
 
-### Créer un héros (#9) — créer d'abord un joueur et remplacer l'identifiant. Attendu : 201 + Location + héros.
-POST http://localhost:8080/players/{{playerId}}/heroes
+### H1 ✅ Créer un héros — attendu : 201 + Location: /heroes/{id} + fiche (15 PV, épée longue et cotte de mailles équipées)
+POST http://localhost:8080/heroes
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "name": "Ada du Nord",
+  "name": "Thorin",
   "species": "DWARF",
   "heroClass": "WARRIOR",
-  "abilityScores": {
-    "strength": 10, "dexterity": 10, "constitution": 16,
+  "abilities": {
+    "strength": 15, "dexterity": 12, "constitution": 14,
+    "intelligence": 8, "wisdom": 10, "charisma": 10
+  }
+}
+
+### H1 ❌ Même nom avec une autre casse — attendu : 409 HERO_NAME_TAKEN
+POST http://localhost:8080/heroes
+Authorization: Bearer {{otherToken}}
+Content-Type: application/json
+
+{
+  "name": "thorin",
+  "species": "HUMAN",
+  "heroClass": "RANGER",
+  "abilities": {
+    "strength": 10, "dexterity": 10, "constitution": 10,
     "intelligence": 10, "wisdom": 10, "charisma": 10
   }
 }
 
-### Rejouer la création avec le même nom (même si le joueur change) — attendu : 409 HERO_NAME_TAKEN.
-
-### Nom invalide — remplacer l'identifiant par celui d'un joueur existant : 400 INVALID_REQUEST.
-POST http://localhost:8080/players/{{playerId}}/heroes
+### H1 ❌ Nom invalide — attendu : 422 INVALID_HERO_NAME
+POST http://localhost:8080/heroes
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -184,26 +197,48 @@ Content-Type: application/json
   "name": "Ada2",
   "species": "DWARF",
   "heroClass": "WARRIOR",
-  "abilityScores": {
-    "strength": 10, "dexterity": 10, "constitution": 16,
+  "abilities": {
+    "strength": 10, "dexterity": 10, "constitution": 10,
     "intelligence": 10, "wisdom": 10, "charisma": 10
   }
 }
 
-### Consulter les héros d'un joueur existant — remplacer l'identifiant ; attendu : 200 et [] ou les héros créés.
-GET http://localhost:8080/players/{{playerId}}/heroes
+### H1 ❌ Caractéristique hors limites — attendu : 422 INVALID_ABILITY_SCORE
+POST http://localhost:8080/heroes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Brann",
+  "species": "DWARF",
+  "heroClass": "WARRIOR",
+  "abilities": {
+    "strength": 19, "dexterity": 10, "constitution": 10,
+    "intelligence": 10, "wisdom": 10, "charisma": 10
+  }
+}
+
+### H1 ❌ Champ manquant — attendu : 400 INVALID_REQUEST
+POST http://localhost:8080/heroes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"name": "Brann"}
+
+### H2 ✅ Lister ses héros — attendu : 200 + [{id, name, species, heroClass, level}]
+GET http://localhost:8080/heroes
 Authorization: Bearer {{token}}
 
-### Consulter un héros — remplacer l'identifiant du joueur et celui du héros par les valeurs reçues lors de sa création.
-GET http://localhost:8080/players/{{playerId}}/heroes/{{heroId}}
+### H3 ✅ Fiche d'un héros — attendu : 200 + fiche complète
+GET http://localhost:8080/heroes/{{heroId}}
 Authorization: Bearer {{token}}
 
-### Héros inexistant (joueur existant) — attendu : 404 HERO_NOT_FOUND.
-GET http://localhost:8080/players/{{playerId}}/heroes/00000000-0000-0000-0000-000000000000
-Authorization: Bearer {{token}}
+### H3 ❌ Héros d'un autre joueur — attendu : 403 FORBIDDEN
+GET http://localhost:8080/heroes/{{heroId}}
+Authorization: Bearer {{otherToken}}
 
-### Identifiant de joueur invalide — attendu : 400 INVALID_REQUEST.
-GET http://localhost:8080/players/invalide/heroes
+### H3 ❌ Héros inexistant — attendu : 404 HERO_NOT_FOUND
+GET http://localhost:8080/heroes/00000000-0000-0000-0000-000000000000
 Authorization: Bearer {{token}}
 
 ### L6 ✅ Lancer la partie (hôte, chaque membre a un héros, 2 à 4 joueurs) — attendu : 201 Created + Location: /games/{id} + la partie

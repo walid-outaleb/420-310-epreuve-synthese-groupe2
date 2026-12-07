@@ -9,6 +9,7 @@ import com.cegepmv.game.lobby.infrastructure.RegisteredHeroGateway;
 import com.cegepmv.game.lobby.infrastructure.RegisteredPlayerGateway;
 import com.cegepmv.game.hero.HeroInstaller;
 import com.cegepmv.game.hero.domain.HeroRepository;
+import com.cegepmv.game.hero.infrastructure.CatalogEquipmentGateway;
 import com.cegepmv.game.hero.infrastructure.InMemoryHeroRepository;
 import com.cegepmv.game.player.PlayerInstaller;
 import com.cegepmv.game.player.domain.PlayerRepository;
@@ -36,9 +37,11 @@ public final class ApplicationContext {
                         new LobbyModuleGateway(lobbyInstaller.startLobbyUseCase()),
                         new HeroModuleGateway(heroes))
                 .install(resourceConfig);
-        new EquipmentInstaller().install(resourceConfig);
+        EquipmentInstaller equipmentInstaller = new EquipmentInstaller();
+        equipmentInstaller.install(resourceConfig);
         new PlayerInstaller(players, passwords).install(resourceConfig);
-        new HeroInstaller(id -> players.findById(id).isPresent(), heroes).install(resourceConfig);
+        new HeroInstaller(heroes, new CatalogEquipmentGateway(equipmentInstaller.equipmentRepository()))
+                .install(resourceConfig);
         new SessionInstaller(players, passwords, new InMemorySessionRepository()).install(resourceConfig);
 
         return resourceConfig;
