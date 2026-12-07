@@ -11,6 +11,7 @@ import com.cegepmv.game.hero.HeroInstaller;
 import com.cegepmv.game.hero.domain.HeroRepository;
 import com.cegepmv.game.hero.infrastructure.CatalogEquipmentGateway;
 import com.cegepmv.game.hero.infrastructure.InMemoryHeroRepository;
+import com.cegepmv.game.hero.infrastructure.RandomDice;
 import com.cegepmv.game.player.PlayerInstaller;
 import com.cegepmv.game.player.domain.PlayerRepository;
 import com.cegepmv.game.player.domain.PasswordHasher;
@@ -40,7 +41,8 @@ public final class ApplicationContext {
         EquipmentInstaller equipmentInstaller = new EquipmentInstaller();
         equipmentInstaller.install(resourceConfig);
         new PlayerInstaller(players, passwords).install(resourceConfig);
-        new HeroInstaller(heroes, new CatalogEquipmentGateway(equipmentInstaller.equipmentRepository()))
+        new HeroInstaller(heroes, new CatalogEquipmentGateway(equipmentInstaller.equipmentRepository()),
+                        new RandomDice())
                 .install(resourceConfig);
         new SessionInstaller(players, passwords, new InMemorySessionRepository()).install(resourceConfig);
 

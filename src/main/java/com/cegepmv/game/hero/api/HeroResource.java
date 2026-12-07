@@ -6,7 +6,10 @@ import com.cegepmv.game.hero.application.CreateHeroUseCase;
 import com.cegepmv.game.hero.application.EquipCommand;
 import com.cegepmv.game.hero.application.EquipmentSlot;
 import com.cegepmv.game.hero.application.EquipmentSlotsUseCase;
+import com.cegepmv.game.hero.application.ItemUseOutput;
 import com.cegepmv.game.hero.application.UnequipCommand;
+import com.cegepmv.game.hero.application.UseItemCommand;
+import com.cegepmv.game.hero.application.UseItemUseCase;
 import com.cegepmv.game.hero.application.GetHeroQuery;
 import com.cegepmv.game.hero.application.GetHeroUseCase;
 import com.cegepmv.game.hero.application.HeroOutput;
@@ -37,18 +40,21 @@ public class HeroResource {
     private final GetHeroUseCase getHeroUseCase;
     private final AddToInventoryUseCase addToInventoryUseCase;
     private final EquipmentSlotsUseCase equipmentSlotsUseCase;
+    private final UseItemUseCase useItemUseCase;
 
     public HeroResource(
             CreateHeroUseCase createHeroUseCase,
             ListHeroesUseCase listHeroesUseCase,
             GetHeroUseCase getHeroUseCase,
             AddToInventoryUseCase addToInventoryUseCase,
-            EquipmentSlotsUseCase equipmentSlotsUseCase) {
+            EquipmentSlotsUseCase equipmentSlotsUseCase,
+            UseItemUseCase useItemUseCase) {
         this.createHeroUseCase = createHeroUseCase;
         this.listHeroesUseCase = listHeroesUseCase;
         this.getHeroUseCase = getHeroUseCase;
         this.addToInventoryUseCase = addToInventoryUseCase;
         this.equipmentSlotsUseCase = equipmentSlotsUseCase;
+        this.useItemUseCase = useItemUseCase;
     }
 
     @POST
@@ -132,6 +138,19 @@ public class HeroResource {
         HeroOutput hero = equipmentSlotsUseCase.unequip(new UnequipCommand(heroId, playerId, EquipmentSlot.ARMOR));
 
         return Response.ok(HeroResponse.from(hero)).build();
+    }
+
+    @POST
+    @Path("/{heroId}/item-uses")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response useItem(
+            @PathParam("heroId") String heroId, String body, @Context SecurityContext securityContext) {
+        String playerId = PlayerAccess.requireAuthenticated(securityContext).toString();
+
+        ItemUseOutput output =
+                useItemUseCase.execute(new UseItemCommand(heroId, playerId, HeroRequests.equipmentId(body)));
+
+        return Response.ok(ItemUseResponse.from(output)).build();
     }
 
     @GET
