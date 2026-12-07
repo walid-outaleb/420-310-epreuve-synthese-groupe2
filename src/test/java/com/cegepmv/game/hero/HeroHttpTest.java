@@ -194,6 +194,72 @@ class HeroHttpTest {
         assertEquals(401, CLIENT.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
     }
 
+    @Test
+    void givenCatalogItem_whenAddingToTheInventory_thenReturnsCreatedWithTheUpdatedSheet() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        HttpResponse<String> response = postInventory(account, heroId, "{\"equipmentId\":\"healing-potion\"}");
+
+        assertEquals(201, response.statusCode());
+        JsonArray inventory = HttpTestAccounts.json(response.body()).getJsonArray("inventory");
+        assertEquals(3, inventory.size());
+        assertEquals("healing-potion", inventory.getJsonObject(2).getString("id"));
+    }
+
+    @Test
+    void givenUnknownEquipment_whenAddingToTheInventory_thenReturnsEquipmentNotFound() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        assertError(404, "EQUIPMENT_NOT_FOUND", postInventory(account, heroId, "{\"equipmentId\":\"fists\"}"));
+    }
+
+    @Test
+    void givenFullInventory_whenAddingToTheInventory_thenReturnsInventoryFull() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+        for (int count = 2; count < 10; count++) {
+            postInventory(account, heroId, "{\"equipmentId\":\"healing-potion\"}");
+        }
+
+        assertError(409, "INVENTORY_FULL", postInventory(account, heroId, "{\"equipmentId\":\"healing-potion\"}"));
+    }
+
+    @Test
+    void givenMissingEquipmentId_whenAddingToTheInventory_thenReturnsInvalidRequest() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        assertError(400, "INVALID_REQUEST", postInventory(account, heroId, "{}"));
+    }
+
+    @Test
+    void givenHeroOfAnotherPlayer_whenAddingToTheInventory_thenReturnsForbidden() throws Exception {
+        String heroId = createdId(post(newAccount(), heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        assertError(403, "FORBIDDEN", postInventory(newAccount(), heroId, "{\"equipmentId\":\"axe\"}"));
+    }
+
+    @Test
+    void givenUnknownHero_whenAddingToTheInventory_thenReturnsHeroNotFound() throws Exception {
+        HttpResponse<String> response =
+                postInventory(newAccount(), "00000000-0000-0000-0000-000000000000", "{\"equipmentId\":\"axe\"}");
+
+        assertError(404, "HERO_NOT_FOUND", response);
+    }
+
+    private static HttpResponse<String> postInventory(HttpTestAccounts.Account account, String heroId, String body)
+            throws Exception {
+        HttpRequest request =
+                HttpRequest.newBuilder(baseUri.resolve("/heroes/" + heroId + "/inventory"))
+                        .header("Authorization", account.authorization())
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
+                        .build();
+        return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
     private static HttpTestAccounts.Account newAccount() throws Exception {
         return HttpTestAccounts.register(CLIENT, baseUri.resolve("/players"));
     }

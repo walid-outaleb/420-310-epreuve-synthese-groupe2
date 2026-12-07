@@ -61,6 +61,10 @@ public class Hero {
                 UUID.randomUUID(), playerId, name, species, heroClass, abilities, hitPoints, startingWeapon, startingArmor);
     }
 
+    public void addToInventory(ItemRef item) {
+        inventory.add(item);
+    }
+
     public boolean belongsTo(UUID candidatePlayerId) {
         return playerId.equals(candidatePlayerId);
     }
