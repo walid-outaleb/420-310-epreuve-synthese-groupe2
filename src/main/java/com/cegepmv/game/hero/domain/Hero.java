@@ -1,25 +1,129 @@
 package com.cegepmv.game.hero.domain;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
-public record Hero(UUID id, UUID playerId, HeroName name, Species species,
-                   HeroClass heroClass, AbilityScores abilityScores, InitialHeroStatistics statistics) {
-    public Hero {
-        Objects.requireNonNull(id);
-        Objects.requireNonNull(playerId);
-        Objects.requireNonNull(name);
-        Objects.requireNonNull(species);
-        Objects.requireNonNull(heroClass);
-        Objects.requireNonNull(abilityScores);
-        Objects.requireNonNull(statistics);
+public class Hero {
+
+    private static final int STARTING_LEVEL = 1;
+    private static final int STARTING_EXPERIENCE = 0;
+
+    private final UUID id;
+    private final UUID playerId;
+    private final HeroName name;
+    private final Species species;
+    private final HeroClass heroClass;
+    private final AbilityScores abilities;
+    private int level;
+    private int experience;
+    private HitPoints hitPoints;
+    private ItemRef weapon;
+    private ItemRef armor;
+    private final Inventory inventory;
+
+    private Hero(
+            UUID id,
+            UUID playerId,
+            HeroName name,
+            Species species,
+            HeroClass heroClass,
+            AbilityScores abilities,
+            HitPoints hitPoints,
+            ItemRef weapon,
+            ItemRef armor) {
+        this.id = Objects.requireNonNull(id);
+        this.playerId = Objects.requireNonNull(playerId);
+        this.name = Objects.requireNonNull(name);
+        this.species = Objects.requireNonNull(species);
+        this.heroClass = Objects.requireNonNull(heroClass);
+        this.abilities = Objects.requireNonNull(abilities);
+        this.level = STARTING_LEVEL;
+        this.experience = STARTING_EXPERIENCE;
+        this.hitPoints = Objects.requireNonNull(hitPoints);
+        this.weapon = weapon;
+        this.armor = armor;
+        this.inventory = new Inventory(List.of(weapon, armor));
     }
 
-    public static Hero create(UUID playerId, String name, Species species, HeroClass heroClass,
-                              InitialAbilityScores initialScores) {
-        HeroName heroName = new HeroName(name);
-        AbilityScores scores = species.applyTo(initialScores);
-        return new Hero(UUID.randomUUID(), playerId, heroName, species, heroClass,
-                scores, heroClass.initialStatistics(scores));
+    public static Hero create(
+            UUID playerId,
+            HeroName name,
+            Species species,
+            HeroClass heroClass,
+            InitialAbilityScores initialScores,
+            ItemRef startingWeapon,
+            ItemRef startingArmor) {
+        AbilityScores abilities = species.applyTo(initialScores);
+        HitPoints hitPoints = HitPoints.full(heroClass.maxHitPointsAtLevelOne(abilities));
+        return new Hero(
+                UUID.randomUUID(), playerId, name, species, heroClass, abilities, hitPoints, startingWeapon, startingArmor);
+    }
+
+    public boolean belongsTo(UUID candidatePlayerId) {
+        return playerId.equals(candidatePlayerId);
+    }
+
+    public UUID id() {
+        return id;
+    }
+
+    public UUID playerId() {
+        return playerId;
+    }
+
+    public HeroName name() {
+        return name;
+    }
+
+    public Species species() {
+        return species;
+    }
+
+    public HeroClass heroClass() {
+        return heroClass;
+    }
+
+    public AbilityScores abilities() {
+        return abilities;
+    }
+
+    public int level() {
+        return level;
+    }
+
+    public int experience() {
+        return experience;
+    }
+
+    public HitPoints hitPoints() {
+        return hitPoints;
+    }
+
+    public int maxHitPoints() {
+        return hitPoints.max();
+    }
+
+    public Optional<ItemRef> weapon() {
+        return Optional.ofNullable(weapon);
+    }
+
+    public Optional<ItemRef> armor() {
+        return Optional.ofNullable(armor);
+    }
+
+    public List<ItemRef> inventory() {
+        return inventory.items();
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof Hero hero && id.equals(hero.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return id.hashCode();
     }
 }

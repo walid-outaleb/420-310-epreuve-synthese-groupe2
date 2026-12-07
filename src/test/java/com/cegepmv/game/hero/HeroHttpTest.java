@@ -9,15 +9,14 @@ import com.cegepmv.game.player.HttpTestAccounts;
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
+import jakarta.json.JsonValue;
 import java.io.StringReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.UUID;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.glassfish.grizzly.http.server.HttpServer;
 import org.glassfish.jersey.grizzly2.httpserver.GrizzlyHttpServerFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -25,133 +24,220 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class HeroHttpTest {
-    private static final HttpClient CLIENT = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(Duration.ofSeconds(5)).build();
+
+    private static final HttpClient CLIENT =
+            HttpClient.newBuilder()
+                    .version(HttpClient.Version.HTTP_1_1)
+                    .connectTimeout(Duration.ofSeconds(5))
+                    .build();
+    private static final AtomicInteger SEQUENCE = new AtomicInteger();
     private static HttpServer server;
-    private static URI playersUri;
-    private static final Map<URI, HttpTestAccounts.Account> ACCOUNTS = new HashMap<>();
-    private static final String HERO = """
-            {"name":"Ada","species":"DWARF","heroClass":"WARRIOR",
-             "abilityScores":{"strength":10,"dexterity":10,"constitution":16,"intelligence":10,"wisdom":10,"charisma":10}}
-            """;
+    private static URI baseUri;
 
     @BeforeAll
-    static void startServer() {
-        server = GrizzlyHttpServerFactory.createHttpServer(URI.create("http://127.0.0.1:0/"),
-                ApplicationContext.createResourceConfig(new FakePasswordHasher()));
-        playersUri = URI.create("http://127.0.0.1:" + server.getListener("grizzly").getPort() + "/players");
+    static void startServer() throws Exception {
+        server =
+                GrizzlyHttpServerFactory.createHttpServer(
+                        URI.create("http://127.0.0.1:0/"),
+                        ApplicationContext.createResourceConfig(new FakePasswordHasher()));
+        baseUri = URI.create("http://127.0.0.1:" + server.getListener("grizzly").getPort());
     }
 
     @AfterAll
     static void stopServer() {
-        if (server != null) server.shutdownNow();
-    }
-
-    @Test
-    void createsHeroAndRejectsDuplicateAcrossSeparateRequests() throws Exception {
-        URI owner = createPlayer();
-        URI other = createPlayer();
-        HttpResponse<String> created = createHero(owner, HERO);
-        assertEquals(201, created.statusCode());
-        JsonObject body = json(created.body());
-        assertEquals(owner.getPath().substring("/players/".length()), body.getString("playerId"));
-        assertEquals(16, body.getInt("health"));
-        assertEquals(18, body.getJsonObject("abilityScores").getInt("constitution"));
-        assertTrue(created.headers().firstValue("Location").orElseThrow().endsWith("/heroes/" + body.getString("id")));
-        HttpResponse<String> duplicate = createHero(other, HERO);
-        assertEquals(409, duplicate.statusCode());
-        assertEquals("HERO_NAME_TAKEN", json(duplicate.body()).getString("error"));
-    }
-
-    @Test
-    void unknownPlayerAndInvalidRequestsReturnStructuredErrors() throws Exception {
-        URI owner = createPlayer();
-        HttpResponse<String> unknown = createHero(playersUri.resolve("/players/" + UUID.randomUUID()), HERO, owner);
-        assertEquals(404, unknown.statusCode());
-        assertEquals("PLAYER_NOT_FOUND", json(unknown.body()).getString("error"));
-        HttpResponse<String> invalid = createHero(owner, HERO.replace("\"strength\":10", "\"strength\":2"));
-        assertEquals(400, invalid.statusCode());
-        assertEquals("INVALID_REQUEST", json(invalid.body()).getString("error"));
-        assertEquals(201, createHero(owner, HERO.replace("Ada", "Lina")).statusCode());
-    }
-
-    @Test
-    void listsEmptyAndPopulatedHeroesAndReadsLocationRepeatedly() throws Exception {
-        URI owner = createPlayer();
-        URI other = createPlayer();
-        URI collection = URI.create(owner + "/heroes");
-        HttpResponse<String> empty = get(collection, owner);
-        assertEquals(200, empty.statusCode());
-        assertTrue(array(empty.body()).isEmpty());
-        HttpResponse<String> created = createHero(owner, HERO.replace("Ada", "Mira"));
-        assertEquals(201, created.statusCode());
-        assertEquals(201, createHero(other, HERO.replace("Ada", "Nora")).statusCode());
-        URI location = URI.create(created.headers().firstValue("Location").orElseThrow());
-        HttpResponse<String> listed = get(collection, owner);
-        assertEquals(200, listed.statusCode());
-        assertEquals(1, array(listed.body()).size());
-        assertEquals(json(created.body()), array(listed.body()).getJsonObject(0));
-        for (int i = 0; i < 2; i++) {
-            HttpResponse<String> loaded = get(location, owner);
-            assertEquals(200, loaded.statusCode());
-            assertEquals(json(created.body()), json(loaded.body()));
+        if (server != null) {
+            server.shutdownNow();
         }
     }
 
     @Test
-    void queryErrorsIncludeUnknownPlayerUnknownHeroAndWrongOwner() throws Exception {
-        URI owner = createPlayer();
-        URI other = createPlayer();
-        URI unknown = playersUri.resolve("/players/" + UUID.randomUUID());
-        HttpResponse<String> unknownPlayer = get(URI.create(unknown + "/heroes"), owner);
-        assertEquals(404, unknownPlayer.statusCode());
-        assertEquals("PLAYER_NOT_FOUND", json(unknownPlayer.body()).getString("error"));
-        HttpResponse<String> unknownHero = get(URI.create(owner + "/heroes/" + UUID.randomUUID()), owner);
-        assertEquals(404, unknownHero.statusCode());
-        assertEquals("HERO_NOT_FOUND", json(unknownHero.body()).getString("error"));
-        HttpResponse<String> created = createHero(owner, HERO.replace("Ada", "Orla"));
-        assertEquals(201, created.statusCode());
-        String heroId = json(created.body()).getString("id");
-        HttpResponse<String> wrongOwner = get(URI.create(other + "/heroes/" + heroId), other);
-        assertEquals(404, wrongOwner.statusCode());
-        assertEquals("HERO_NOT_FOUND", json(wrongOwner.body()).getString("error"));
-        HttpResponse<String> badId = get(URI.create(owner + "/heroes/bad-id"), owner);
-        assertEquals(400, badId.statusCode());
-        assertEquals("INVALID_REQUEST", json(badId.body()).getString("error"));
+    void givenValidRequest_whenCreatingAHero_thenReturnsCreatedWithTheSheet() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String name = uniqueName("Thorin");
+
+        HttpResponse<String> response = post(account, heroBody(name, "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10));
+
+        assertEquals(201, response.statusCode());
+        JsonObject hero = HttpTestAccounts.json(response.body());
+        assertEquals("/heroes/" + hero.getString("id"), URI.create(response.headers().firstValue("Location").orElseThrow()).getPath());
+        assertEquals(account.id(), hero.getString("playerId"));
+        assertEquals(name, hero.getString("name"));
+        assertEquals(1, hero.getInt("level"));
+        assertEquals(0, hero.getInt("experience"));
+        assertEquals(16, hero.getJsonObject("abilities").getJsonObject("strength").getInt("score"));
+        assertEquals(3, hero.getJsonObject("abilities").getJsonObject("strength").getInt("modifier"));
+        assertEquals(15, hero.getJsonObject("hitPoints").getInt("current"));
+        assertEquals(15, hero.getJsonObject("hitPoints").getInt("max"));
+        assertEquals("longsword", hero.getJsonObject("weapon").getString("id"));
+        assertEquals("chain-mail", hero.getJsonObject("armor").getString("id"));
+        assertEquals(2, hero.getJsonArray("inventory").size());
     }
 
-    private HttpResponse<String> get(URI uri, URI requester) throws Exception {
-        return CLIENT.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5))
-                        .header("Authorization", ACCOUNTS.get(requester).authorization()).GET().build(),
-                HttpResponse.BodyHandlers.ofString());
+    @Test
+    void givenSameNameWithAnotherCase_whenCreatingAHero_thenReturnsNameTaken() throws Exception {
+        String name = uniqueName("Eldrin");
+        post(newAccount(), heroBody(name, "ELF", "RANGER", 10, 14, 10, 12, 10, 10));
+
+        HttpResponse<String> response =
+                post(newAccount(), heroBody(name.toLowerCase(), "HUMAN", "WARRIOR", 10, 10, 10, 10, 10, 10));
+
+        assertError(409, "HERO_NAME_TAKEN", response);
     }
 
-    private JsonArray array(String body) {
-        try (var reader = Json.createReader(new StringReader(body))) {
-            return reader.readArray();
+    @Test
+    void givenInvalidName_whenCreatingAHero_thenReturnsInvalidHeroName() throws Exception {
+        HttpResponse<String> response =
+                post(newAccount(), heroBody("Mage123", "HUMAN", "WARRIOR", 10, 10, 10, 10, 10, 10));
+
+        assertError(422, "INVALID_HERO_NAME", response);
+    }
+
+    @Test
+    void givenScoreAboveEighteen_whenCreatingAHero_thenReturnsInvalidAbilityScore() throws Exception {
+        HttpResponse<String> response =
+                post(newAccount(), heroBody(uniqueName("Brann"), "DWARF", "WARRIOR", 19, 10, 10, 10, 10, 10));
+
+        assertError(422, "INVALID_ABILITY_SCORE", response);
+    }
+
+    @Test
+    void givenMissingFields_whenCreatingAHero_thenReturnsInvalidRequest() throws Exception {
+        assertError(400, "INVALID_REQUEST", post(newAccount(), "{\"name\":\"Brann\"}"));
+    }
+
+    @Test
+    void givenUnknownClass_whenCreatingAHero_thenReturnsInvalidRequest() throws Exception {
+        HttpResponse<String> response =
+                post(newAccount(), heroBody(uniqueName("Brann"), "DWARF", "WIZARD", 10, 10, 10, 10, 10, 10));
+
+        assertError(400, "INVALID_REQUEST", response);
+    }
+
+    @Test
+    void givenMalformedJson_whenCreatingAHero_thenReturnsInvalidRequest() throws Exception {
+        assertError(400, "INVALID_REQUEST", post(newAccount(), "{pas du json"));
+    }
+
+    @Test
+    void givenNoToken_whenCreatingAHero_thenReturnsUnauthorized() throws Exception {
+        HttpRequest request =
+                HttpRequest.newBuilder(baseUri.resolve("/heroes"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 10, 10, 10, 10, 10, 10)))
+                        .build();
+
+        assertEquals(401, CLIENT.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
+    }
+
+    @Test
+    void givenPlayerWithTwoHeroes_whenListing_thenShowsOnlyHisOwn() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String first = uniqueName("Alpha");
+        String second = uniqueName("Gamma");
+        post(account, heroBody(first, "HUMAN", "WARRIOR", 10, 10, 10, 10, 10, 10));
+        post(newAccount(), heroBody(uniqueName("Intrus"), "HUMAN", "WARRIOR", 10, 10, 10, 10, 10, 10));
+        post(account, heroBody(second, "ELF", "RANGER", 10, 10, 10, 10, 10, 10));
+
+        HttpResponse<String> response = get(account, "/heroes");
+
+        assertEquals(200, response.statusCode());
+        JsonArray heroes = Json.createReader(new StringReader(response.body())).readArray();
+        assertEquals(2, heroes.size());
+        assertEquals(first, heroes.getJsonObject(0).getString("name"));
+        assertEquals("RANGER", heroes.getJsonObject(1).getString("heroClass"));
+        assertEquals(JsonValue.ValueType.NUMBER, heroes.getJsonObject(0).get("level").getValueType());
+    }
+
+    @Test
+    void givenPlayerWithoutHeroes_whenListing_thenReturnsAnEmptyArray() throws Exception {
+        HttpResponse<String> response = get(newAccount(), "/heroes");
+
+        assertEquals(200, response.statusCode());
+        assertEquals("[]", response.body());
+    }
+
+    @Test
+    void givenOwnHero_whenGettingTheSheet_thenReturnsIt() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        HttpResponse<String> response = get(account, "/heroes/" + heroId);
+
+        assertEquals(200, response.statusCode());
+        assertEquals(heroId, HttpTestAccounts.json(response.body()).getString("id"));
+    }
+
+    @Test
+    void givenHeroOfAnotherPlayer_whenGettingTheSheet_thenReturnsForbidden() throws Exception {
+        String heroId = createdId(post(newAccount(), heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        assertError(403, "FORBIDDEN", get(newAccount(), "/heroes/" + heroId));
+    }
+
+    @Test
+    void givenUnknownHero_whenGettingTheSheet_thenReturnsHeroNotFound() throws Exception {
+        HttpResponse<String> response = get(newAccount(), "/heroes/00000000-0000-0000-0000-000000000000");
+
+        assertError(404, "HERO_NOT_FOUND", response);
+    }
+
+    @Test
+    void givenMalformedHeroId_whenGettingTheSheet_thenReturnsHeroNotFound() throws Exception {
+        assertError(404, "HERO_NOT_FOUND", get(newAccount(), "/heroes/invalide"));
+    }
+
+    @Test
+    void givenNoToken_whenGettingTheSheet_thenReturnsUnauthorized() throws Exception {
+        HttpRequest request =
+                HttpRequest.newBuilder(baseUri.resolve("/heroes/00000000-0000-0000-0000-000000000000")).GET().build();
+
+        assertEquals(401, CLIENT.send(request, HttpResponse.BodyHandlers.ofString()).statusCode());
+    }
+
+    private static HttpTestAccounts.Account newAccount() throws Exception {
+        return HttpTestAccounts.register(CLIENT, baseUri.resolve("/players"));
+    }
+
+    private static String uniqueName(String prefix) {
+        StringBuilder suffix = new StringBuilder();
+        for (char digit : Integer.toString(SEQUENCE.incrementAndGet()).toCharArray()) {
+            suffix.append((char) ('a' + (digit - '0')));
         }
+        return prefix + " " + suffix;
     }
 
-    private URI createPlayer() throws Exception {
-        HttpTestAccounts.Account account = HttpTestAccounts.register(CLIENT, playersUri);
-        ACCOUNTS.put(account.location(), account);
-        return account.location();
+    private static String heroBody(
+            String name, String species, String heroClass, int str, int dex, int con, int intel, int wis, int cha) {
+        return "{\"name\":\"" + name + "\",\"species\":\"" + species + "\",\"heroClass\":\"" + heroClass + "\","
+                + "\"abilities\":{\"strength\":" + str + ",\"dexterity\":" + dex + ",\"constitution\":" + con
+                + ",\"intelligence\":" + intel + ",\"wisdom\":" + wis + ",\"charisma\":" + cha + "}}";
     }
 
-    private HttpResponse<String> createHero(URI owner, String body) throws Exception {
-        return createHero(owner, body, owner);
+    private static HttpResponse<String> post(HttpTestAccounts.Account account, String body) throws Exception {
+        HttpRequest request =
+                HttpRequest.newBuilder(baseUri.resolve("/heroes"))
+                        .header("Authorization", account.authorization())
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
+                        .build();
+        return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
-    private HttpResponse<String> createHero(URI owner, String body, URI requester) throws Exception {
-        return CLIENT.send(HttpRequest.newBuilder(URI.create(owner + "/heroes")).timeout(Duration.ofSeconds(5))
-                .header("Authorization", ACCOUNTS.get(requester).authorization())
-                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(),
-                HttpResponse.BodyHandlers.ofString());
+    private static HttpResponse<String> get(HttpTestAccounts.Account account, String path) throws Exception {
+        HttpRequest request =
+                HttpRequest.newBuilder(baseUri.resolve(path))
+                        .header("Authorization", account.authorization())
+                        .GET()
+                        .build();
+        return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
-    private JsonObject json(String body) {
-        try (var reader = Json.createReader(new StringReader(body))) {
-            return reader.readObject();
-        }
+    private static String createdId(HttpResponse<String> response) {
+        return HttpTestAccounts.json(response.body()).getString("id");
+    }
+
+    private static void assertError(int status, String code, HttpResponse<String> response) {
+        assertEquals(status, response.statusCode());
+        assertTrue(response.body().contains("\"error\":\"" + code + "\""));
     }
 }

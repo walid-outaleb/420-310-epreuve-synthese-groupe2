@@ -17,6 +17,6 @@ public class HeroModuleGateway implements HeroGateway {
     public HeroSnapshot fetchHero(String heroId) {
         Hero hero = heroes.findById(UUID.fromString(heroId)).orElseThrow();
         return new HeroSnapshot(
-                hero.name().value(), hero.statistics().level(), hero.statistics().maxHealth());
+                hero.name().value(), hero.level(), hero.maxHitPoints());
     }
 }

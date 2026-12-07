@@ -1,24 +1,16 @@
 package com.cegepmv.game.hero.application;
 
-import com.cegepmv.game.hero.domain.Hero;
-import com.cegepmv.game.hero.domain.HeroRepository;
-import java.util.UUID;
-
 public class GetHeroUseCase {
-    private final PlayerGateway players;
-    private final HeroRepository heroes;
 
-    public GetHeroUseCase(PlayerGateway players, HeroRepository heroes) {
-        this.players = players;
-        this.heroes = heroes;
+    private final OwnedHeroes ownedHeroes;
+    private final HeroOutputMapper outputMapper;
+
+    public GetHeroUseCase(OwnedHeroes ownedHeroes, HeroOutputMapper outputMapper) {
+        this.ownedHeroes = ownedHeroes;
+        this.outputMapper = outputMapper;
     }
 
-    public Hero execute(UUID playerId, UUID heroId) {
-        if (!players.exists(playerId)) {
-            throw new PlayerNotFoundException();
-        }
-        return heroes.findById(heroId)
-                .filter(hero -> hero.playerId().equals(playerId))
-                .orElseThrow(HeroNotFoundException::new);
+    public HeroOutput execute(GetHeroQuery query) {
+        return outputMapper.toOutput(ownedHeroes.fetch(query.heroId(), query.requesterId()));
     }
 }

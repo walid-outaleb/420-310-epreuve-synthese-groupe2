@@ -1,24 +1,37 @@
 package com.cegepmv.game.hero;
 
+import com.cegepmv.game.hero.api.AccessViolationMapper;
+import com.cegepmv.game.hero.api.HeroExceptionMapper;
 import com.cegepmv.game.hero.api.HeroResource;
 import com.cegepmv.game.hero.application.CreateHeroUseCase;
 import com.cegepmv.game.hero.application.GetHeroUseCase;
-import com.cegepmv.game.hero.application.ListPlayerHeroesUseCase;
-import com.cegepmv.game.hero.application.PlayerGateway;
+import com.cegepmv.game.hero.application.HeroOutputMapper;
+import com.cegepmv.game.hero.application.ListHeroesUseCase;
+import com.cegepmv.game.hero.application.OwnedHeroes;
+import com.cegepmv.game.hero.domain.EquipmentGateway;
 import com.cegepmv.game.hero.domain.HeroRepository;
 import org.glassfish.jersey.server.ResourceConfig;
 
 public class HeroInstaller {
-    private final PlayerGateway players;
-    private final HeroRepository heroes;
 
-    public HeroInstaller(PlayerGateway players, HeroRepository heroes) {
-        this.players = players;
-        this.heroes = heroes;
+    private final HeroRepository heroRepository;
+    private final EquipmentGateway equipmentGateway;
+
+    public HeroInstaller(HeroRepository heroRepository, EquipmentGateway equipmentGateway) {
+        this.heroRepository = heroRepository;
+        this.equipmentGateway = equipmentGateway;
     }
 
     public void install(ResourceConfig resourceConfig) {
-        resourceConfig.register(new HeroResource(new CreateHeroUseCase(players, heroes),
-                new ListPlayerHeroesUseCase(players, heroes), new GetHeroUseCase(players, heroes), players));
+        HeroOutputMapper outputMapper = new HeroOutputMapper();
+        OwnedHeroes ownedHeroes = new OwnedHeroes(heroRepository);
+
+        resourceConfig.register(
+                new HeroResource(
+                        new CreateHeroUseCase(heroRepository, equipmentGateway, outputMapper),
+                        new ListHeroesUseCase(heroRepository, outputMapper),
+                        new GetHeroUseCase(ownedHeroes, outputMapper)));
+        resourceConfig.register(new HeroExceptionMapper());
+        resourceConfig.register(new AccessViolationMapper());
     }
 }
