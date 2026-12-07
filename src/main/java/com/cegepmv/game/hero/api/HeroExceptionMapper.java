@@ -5,6 +5,7 @@ import com.cegepmv.game.hero.domain.exception.EquipmentNotFoundException;
 import com.cegepmv.game.hero.domain.exception.ForbiddenHeroException;
 import com.cegepmv.game.hero.domain.exception.HeroException;
 import com.cegepmv.game.hero.domain.exception.HeroNotFoundException;
+import com.cegepmv.game.hero.domain.exception.HeroOutOfCombatException;
 import com.cegepmv.game.hero.domain.exception.InvalidRequestException;
 import com.cegepmv.game.hero.domain.exception.InventoryFullException;
 import com.cegepmv.game.hero.domain.exception.ItemNotInInventoryException;
@@ -26,7 +27,8 @@ public class HeroExceptionMapper implements ExceptionMapper<HeroException> {
                     Map.entry(EquipmentNotFoundException.class, 404),
                     Map.entry(DuplicateHeroNameException.class, 409),
                     Map.entry(InventoryFullException.class, 409),
-                    Map.entry(ItemNotInInventoryException.class, 409));
+                    Map.entry(ItemNotInInventoryException.class, 409),
+                    Map.entry(HeroOutOfCombatException.class, 409));
 
     @Override
     public Response toResponse(HeroException exception) {

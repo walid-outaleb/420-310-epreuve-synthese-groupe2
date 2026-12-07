@@ -1,6 +1,8 @@
 package com.cegepmv.game.hero.domain;
 
 import com.cegepmv.game.hero.domain.exception.EquipmentNotAllowedException;
+import com.cegepmv.game.hero.domain.exception.HeroOutOfCombatException;
+import com.cegepmv.game.hero.domain.exception.ItemNotUsableException;
 import com.cegepmv.game.hero.domain.exception.ItemNotInInventoryException;
 import java.util.List;
 import java.util.Objects;
@@ -85,6 +87,25 @@ public class Hero {
 
     public void unequipArmor() {
         armor = null;
+    }
+
+    public void takeDamage(int amount) {
+        hitPoints = hitPoints.damagedBy(amount);
+    }
+
+    public int drinkPotion(ItemRef potion, HealingRoll healing, Dice dice) {
+        if (hitPoints.isDown()) {
+            throw new HeroOutOfCombatException();
+        }
+        requireInInventory(potion);
+        if (potion.kind() != ItemKind.POTION) {
+            throw new ItemNotUsableException();
+        }
+        HitPoints healed = hitPoints.healedBy(healing.roll(dice));
+        int restored = healed.current() - hitPoints.current();
+        hitPoints = healed;
+        inventory.removeOne(potion.id());
+        return restored;
     }
 
     private void requireInInventory(ItemRef item) {

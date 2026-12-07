@@ -314,6 +314,58 @@ class HeroHttpTest {
         assertError(403, "FORBIDDEN", send(newAccount(), "DELETE", "/heroes/" + heroId + "/weapon", null));
     }
 
+    @Test
+    void givenPotionInInventory_whenUsingIt_thenReturnsTheHealingAndConsumesIt() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+        postInventory(account, heroId, "{\"equipmentId\":\"healing-potion\"}");
+
+        HttpResponse<String> response = send(account, "POST", "/heroes/" + heroId + "/item-uses", "{\"equipmentId\":\"healing-potion\"}");
+
+        assertEquals(200, response.statusCode());
+        JsonObject result = HttpTestAccounts.json(response.body());
+        assertEquals("healing-potion", result.getString("equipmentId"));
+        assertEquals(0, result.getInt("healed"));
+        assertEquals(15, result.getJsonObject("hitPoints").getInt("current"));
+        assertEquals(15, result.getJsonObject("hitPoints").getInt("max"));
+        assertEquals(2, HttpTestAccounts.json(get(account, "/heroes/" + heroId).body()).getJsonArray("inventory").size());
+    }
+
+    @Test
+    void givenNoPotion_whenUsingIt_thenReturnsItemNotInInventory() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        HttpResponse<String> response = send(account, "POST", "/heroes/" + heroId + "/item-uses", "{\"equipmentId\":\"healing-potion\"}");
+
+        assertError(409, "ITEM_NOT_IN_INVENTORY", response);
+    }
+
+    @Test
+    void givenWeapon_whenUsingIt_thenReturnsItemNotUsable() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        HttpResponse<String> response = send(account, "POST", "/heroes/" + heroId + "/item-uses", "{\"equipmentId\":\"longsword\"}");
+
+        assertError(422, "ITEM_NOT_USABLE", response);
+    }
+
+    @Test
+    void givenUnknownEquipment_whenUsingIt_thenReturnsEquipmentNotFound() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        assertError(404, "EQUIPMENT_NOT_FOUND", send(account, "POST", "/heroes/" + heroId + "/item-uses", "{\"equipmentId\":\"fists\"}"));
+    }
+
+    @Test
+    void givenHeroOfAnotherPlayer_whenUsingAnItem_thenReturnsForbidden() throws Exception {
+        String heroId = createdId(post(newAccount(), heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        assertError(403, "FORBIDDEN", send(newAccount(), "POST", "/heroes/" + heroId + "/item-uses", "{\"equipmentId\":\"healing-potion\"}"));
+    }
+
     private static HttpResponse<String> send(HttpTestAccounts.Account account, String method, String path, String body)
             throws Exception {
         HttpRequest.Builder builder =
