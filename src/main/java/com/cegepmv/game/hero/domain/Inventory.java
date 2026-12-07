@@ -25,6 +25,10 @@ public final class Inventory {
         items.add(item);
     }
 
+    public void removeOne(String itemId) {
+        items.stream().filter(item -> item.id().equals(itemId)).findFirst().ifPresent(items::remove);
+    }
+
     public boolean contains(String itemId) {
         return items.stream().anyMatch(item -> item.id().equals(itemId));
     }

@@ -348,3 +348,24 @@ Authorization: Bearer {{token}}
 ### H8 ✅ Retirer l'armure — attendu : 200 + "armor": null
 DELETE http://localhost:8080/heroes/{{heroId}}/armor
 Authorization: Bearer {{token}}
+
+### H6 ✅ Boire une potion (ajoutée avant à l'inventaire) — attendu : 200 + {equipmentId, healed, hitPoints}
+POST http://localhost:8080/heroes/{{heroId}}/item-uses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"equipmentId": "healing-potion"}
+
+### H6 ❌ Objet non utilisable (arme) — attendu : 422 ITEM_NOT_USABLE
+POST http://localhost:8080/heroes/{{heroId}}/item-uses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"equipmentId": "longsword"}
+
+### H6 ❌ Potion absente de l'inventaire — attendu : 409 ITEM_NOT_IN_INVENTORY
+POST http://localhost:8080/heroes/{{heroId}}/item-uses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"equipmentId": "healing-potion"}
