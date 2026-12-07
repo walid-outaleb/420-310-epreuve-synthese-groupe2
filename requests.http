@@ -241,3 +241,18 @@ Authorization: Bearer {{thirdToken}}
 ### P2 ❌ Partie inexistante — attendu : 404 GAME_NOT_FOUND
 GET http://localhost:8080/games/00000000-0000-0000-0000-000000000000
 Authorization: Bearer {{token}}
+
+### E1 ✅ Consulter le catalogue d'équipement — attendu : 200 + les neuf équipements (armes, armures, potion)
+GET http://localhost:8080/equipment
+Authorization: Bearer {{token}}
+
+### E2 ✅ Consulter un équipement — attendu : 200 + détail ("ability": null pour les mailles)
+GET http://localhost:8080/equipment/chain-mail
+Authorization: Bearer {{token}}
+
+### E2 ❌ Équipement inexistant — attendu : 404 EQUIPMENT_NOT_FOUND
+GET http://localhost:8080/equipment/fists
+Authorization: Bearer {{token}}
+
+### E1 ❌ Non authentifié — attendu : 401 NOT_AUTHENTICATED
+GET http://localhost:8080/equipment

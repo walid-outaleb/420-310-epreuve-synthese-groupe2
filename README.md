@@ -321,3 +321,9 @@ et la représentation du lobby à jour.
 - `409 ALREADY_MEMBER` : le joueur est déjà membre de ce lobby.
 - `409 ALREADY_IN_LOBBY` : le joueur est membre d'un autre lobby ouvert.
 - `409 GAME_ALREADY_STARTED` : la partie est déjà lancée.
+
+**15. Catalogue d'équipement (E1, E2)**
+
+Le module `equipment` fournit un catalogue fixe de neuf objets du jeu, enregistré en mémoire. `GET /equipment` retourne le catalogue et `GET /equipment/{equipmentId}` retourne la fiche de l'objet. Les deux routes nécessitent un jeton Bearer. Un objet inconnu retourne `404 EQUIPMENT_NOT_FOUND`; sans jeton valide, `401 NOT_AUTHENTICATED`. Le catalogue n'est pas modifiable par les joueurs.
+
+Les exemples de requêtes figurent dans `requests.http`. Les autres fonctionnalités des héros seront adaptées au catalogue dans les lots suivants.
