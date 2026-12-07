@@ -6,6 +6,7 @@ import com.cegepmv.game.equipment.application.GetEquipmentUseCase;
 import com.cegepmv.game.equipment.application.ListEquipmentUseCase;
 import com.cegepmv.game.session.api.AccessViolation;
 import com.cegepmv.game.session.api.PlayerAccess;
+import jakarta.json.Json;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -14,7 +15,6 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
-import java.util.List;
 
 @Path("/equipment")
 @Produces(MediaType.APPLICATION_JSON)
@@ -34,10 +34,10 @@ public class EquipmentResource {
         try {
             PlayerAccess.requireAuthenticated(securityContext);
 
-            List<EquipmentResponse> catalog =
-                    listEquipmentUseCase.execute().stream().map(EquipmentResponse::from).toList();
+            var catalog = Json.createArrayBuilder();
+            listEquipmentUseCase.execute().forEach(item -> catalog.add(EquipmentResponse.from(item)));
 
-            return Response.ok(catalog).build();
+            return Response.ok(catalog.build()).build();
         } catch (AccessViolation exception) {
             return exception.response();
         }
