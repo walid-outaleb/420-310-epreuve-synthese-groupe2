@@ -291,3 +291,24 @@ Authorization: Bearer {{token}}
 
 ### E1 ❌ Non authentifié — attendu : 401 NOT_AUTHENTICATED
 GET http://localhost:8080/equipment
+
+### H10 ✅ Ajouter un équipement à l'inventaire — attendu : 201 + fiche mise à jour
+POST http://localhost:8080/heroes/{{heroId}}/inventory
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"equipmentId": "healing-potion"}
+
+### H10 ❌ Équipement inconnu — attendu : 404 EQUIPMENT_NOT_FOUND
+POST http://localhost:8080/heroes/{{heroId}}/inventory
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"equipmentId": "fists"}
+
+### H10 ❌ Inventaire plein (10 objets) — attendu : 409 INVENTORY_FULL
+POST http://localhost:8080/heroes/{{heroId}}/inventory
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"equipmentId": "healing-potion"}

@@ -6,6 +6,7 @@ import com.cegepmv.game.hero.domain.exception.ForbiddenHeroException;
 import com.cegepmv.game.hero.domain.exception.HeroException;
 import com.cegepmv.game.hero.domain.exception.HeroNotFoundException;
 import com.cegepmv.game.hero.domain.exception.InvalidRequestException;
+import com.cegepmv.game.hero.domain.exception.InventoryFullException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
@@ -22,7 +23,8 @@ public class HeroExceptionMapper implements ExceptionMapper<HeroException> {
                     Map.entry(ForbiddenHeroException.class, 403),
                     Map.entry(HeroNotFoundException.class, 404),
                     Map.entry(EquipmentNotFoundException.class, 404),
-                    Map.entry(DuplicateHeroNameException.class, 409));
+                    Map.entry(DuplicateHeroNameException.class, 409),
+                    Map.entry(InventoryFullException.class, 409));
 
     @Override
     public Response toResponse(HeroException exception) {

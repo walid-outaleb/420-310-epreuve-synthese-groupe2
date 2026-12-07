@@ -163,6 +163,16 @@ chacune `{score, modifier}`), `hitPoints {current, max}`, `weapon {id, name}` ou
 - `403 FORBIDDEN` : le héros appartient à un autre joueur.
 - `404 HERO_NOT_FOUND` : héros inconnu ou identifiant mal formé.
 
+**10 bis. Héros : ajouter à l'inventaire (H10)**
+
+`POST /heroes/{heroId}/inventory` avec `{"equipmentId": "healing-potion"}` ajoute un équipement du
+catalogue à la fin de l'inventaire (maximum 10 objets, doublons permis) et retourne `201 Created` avec la fiche.
+
+- `400 INVALID_REQUEST` : corps invalide ou `equipmentId` manquant.
+- `403 FORBIDDEN` : héros d'un autre joueur.
+- `404 HERO_NOT_FOUND` / `404 EQUIPMENT_NOT_FOUND`.
+- `409 INVENTORY_FULL` : l'inventaire contient déjà 10 objets.
+
 **11. Héros et lobbys**
 
 Le module `lobby` accède aux héros par le port `HeroGateway` (adaptateur `RegisteredHeroGateway`)
