@@ -192,6 +192,17 @@ Les dés passent par le port `Dice` (implémentation aléatoire `RandomDice`, re
 Erreurs : `400 INVALID_REQUEST`, `403 FORBIDDEN`, `404 HERO_NOT_FOUND`, `404 EQUIPMENT_NOT_FOUND`,
 `409 HERO_OUT_OF_COMBAT` (0 PV), `409 ITEM_NOT_IN_INVENTORY`, `422 ITEM_NOT_USABLE` (l'objet n'est pas une potion).
 
+**10 quinquies. Progression des héros (H4)**
+
+Le domaine attribue 300 XP pour chaque élimination validée par les règles du jeu.
+Les seuils de niveau sont 0, 300, 900, 2700 et 6500 XP. Au-delà du niveau 5,
+l'expérience continue de s'accumuler. À chaque niveau gagné, les PV maximaux
+et actuels augmentent ensemble, selon la classe et la Constitution finale,
+avec un minimum de 1 PV. La fiche et la liste utilisent les valeurs courantes.
+
+Il n'existe aucune route publique permettant d'attribuer de l'expérience.
+Le raccordement de cette règle à H9 et la synchronisation avec P2 restent à réaliser.
+
 **11. Héros et lobbys**
 
 Le module `lobby` accède aux héros par le port `HeroGateway` (adaptateur `RegisteredHeroGateway`)

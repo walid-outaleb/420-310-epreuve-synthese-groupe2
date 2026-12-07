@@ -20,6 +20,13 @@ public record HitPoints(int current, int max) {
         return new HitPoints(Math.min(max, current + amount), max);
     }
 
+    public HitPoints increasedBy(int amount) {
+        if (amount < 1) {
+            throw new IllegalArgumentException("Increase must be positive");
+        }
+        return new HitPoints(Math.addExact(current, amount), Math.addExact(max, amount));
+    }
+
     public static HitPoints full(int max) {
         return new HitPoints(max, max);
     }
