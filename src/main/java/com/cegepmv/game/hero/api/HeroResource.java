@@ -3,14 +3,20 @@ package com.cegepmv.game.hero.api;
 import com.cegepmv.game.hero.application.AddToInventoryCommand;
 import com.cegepmv.game.hero.application.AddToInventoryUseCase;
 import com.cegepmv.game.hero.application.CreateHeroUseCase;
+import com.cegepmv.game.hero.application.EquipCommand;
+import com.cegepmv.game.hero.application.EquipmentSlot;
+import com.cegepmv.game.hero.application.EquipmentSlotsUseCase;
+import com.cegepmv.game.hero.application.UnequipCommand;
 import com.cegepmv.game.hero.application.GetHeroQuery;
 import com.cegepmv.game.hero.application.GetHeroUseCase;
 import com.cegepmv.game.hero.application.HeroOutput;
 import com.cegepmv.game.hero.application.ListHeroesUseCase;
 import com.cegepmv.game.session.api.PlayerAccess;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -30,16 +36,19 @@ public class HeroResource {
     private final ListHeroesUseCase listHeroesUseCase;
     private final GetHeroUseCase getHeroUseCase;
     private final AddToInventoryUseCase addToInventoryUseCase;
+    private final EquipmentSlotsUseCase equipmentSlotsUseCase;
 
     public HeroResource(
             CreateHeroUseCase createHeroUseCase,
             ListHeroesUseCase listHeroesUseCase,
             GetHeroUseCase getHeroUseCase,
-            AddToInventoryUseCase addToInventoryUseCase) {
+            AddToInventoryUseCase addToInventoryUseCase,
+            EquipmentSlotsUseCase equipmentSlotsUseCase) {
         this.createHeroUseCase = createHeroUseCase;
         this.listHeroesUseCase = listHeroesUseCase;
         this.getHeroUseCase = getHeroUseCase;
         this.addToInventoryUseCase = addToInventoryUseCase;
+        this.equipmentSlotsUseCase = equipmentSlotsUseCase;
     }
 
     @POST
@@ -75,6 +84,54 @@ public class HeroResource {
                         new AddToInventoryCommand(heroId, playerId, HeroRequests.equipmentId(body)));
 
         return Response.status(Response.Status.CREATED).entity(HeroResponse.from(hero)).build();
+    }
+
+    @PUT
+    @Path("/{heroId}/weapon")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response equipWeapon(
+            @PathParam("heroId") String heroId, String body, @Context SecurityContext securityContext) {
+        String playerId = PlayerAccess.requireAuthenticated(securityContext).toString();
+
+        HeroOutput hero =
+                equipmentSlotsUseCase.equip(
+                        new EquipCommand(heroId, playerId, EquipmentSlot.WEAPON, HeroRequests.equipmentId(body)));
+
+        return Response.ok(HeroResponse.from(hero)).build();
+    }
+
+    @PUT
+    @Path("/{heroId}/armor")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response equipArmor(
+            @PathParam("heroId") String heroId, String body, @Context SecurityContext securityContext) {
+        String playerId = PlayerAccess.requireAuthenticated(securityContext).toString();
+
+        HeroOutput hero =
+                equipmentSlotsUseCase.equip(
+                        new EquipCommand(heroId, playerId, EquipmentSlot.ARMOR, HeroRequests.equipmentId(body)));
+
+        return Response.ok(HeroResponse.from(hero)).build();
+    }
+
+    @DELETE
+    @Path("/{heroId}/weapon")
+    public Response unequipWeapon(@PathParam("heroId") String heroId, @Context SecurityContext securityContext) {
+        String playerId = PlayerAccess.requireAuthenticated(securityContext).toString();
+
+        HeroOutput hero = equipmentSlotsUseCase.unequip(new UnequipCommand(heroId, playerId, EquipmentSlot.WEAPON));
+
+        return Response.ok(HeroResponse.from(hero)).build();
+    }
+
+    @DELETE
+    @Path("/{heroId}/armor")
+    public Response unequipArmor(@PathParam("heroId") String heroId, @Context SecurityContext securityContext) {
+        String playerId = PlayerAccess.requireAuthenticated(securityContext).toString();
+
+        HeroOutput hero = equipmentSlotsUseCase.unequip(new UnequipCommand(heroId, playerId, EquipmentSlot.ARMOR));
+
+        return Response.ok(HeroResponse.from(hero)).build();
     }
 
     @GET

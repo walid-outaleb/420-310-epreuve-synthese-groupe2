@@ -312,3 +312,39 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"equipmentId": "healing-potion"}
+
+### H7 ✅ Équiper une arme (déjà dans l'inventaire) — attendu : 200 + fiche
+PUT http://localhost:8080/heroes/{{heroId}}/weapon
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"equipmentId": "axe"}
+
+### H7 ✅ Équiper une armure — attendu : 200 + fiche
+PUT http://localhost:8080/heroes/{{heroId}}/armor
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"equipmentId": "leather-armor"}
+
+### H7 ❌ Objet absent de l'inventaire — attendu : 409 ITEM_NOT_IN_INVENTORY
+PUT http://localhost:8080/heroes/{{heroId}}/weapon
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"equipmentId": "mace"}
+
+### H7 ❌ Équipement interdit pour la classe (arc pour un Guerrier) — attendu : 422 EQUIPMENT_NOT_ALLOWED
+PUT http://localhost:8080/heroes/{{heroId}}/weapon
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"equipmentId": "bow"}
+
+### H8 ✅ Retirer l'arme (idempotent, reste dans l'inventaire) — attendu : 200 + "weapon": null
+DELETE http://localhost:8080/heroes/{{heroId}}/weapon
+Authorization: Bearer {{token}}
+
+### H8 ✅ Retirer l'armure — attendu : 200 + "armor": null
+DELETE http://localhost:8080/heroes/{{heroId}}/armor
+Authorization: Bearer {{token}}

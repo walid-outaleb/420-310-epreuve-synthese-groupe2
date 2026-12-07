@@ -249,6 +249,83 @@ class HeroHttpTest {
         assertError(404, "HERO_NOT_FOUND", response);
     }
 
+    @Test
+    void givenAxeInInventory_whenEquippingIt_thenReturnsOkWithTheNewWeapon() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+        postInventory(account, heroId, "{\"equipmentId\":\"axe\"}");
+
+        HttpResponse<String> response = send(account, "PUT", "/heroes/" + heroId + "/weapon", "{\"equipmentId\":\"axe\"}");
+
+        assertEquals(200, response.statusCode());
+        assertEquals("axe", HttpTestAccounts.json(response.body()).getJsonObject("weapon").getString("id"));
+    }
+
+    @Test
+    void givenItemNotInInventory_whenEquippingIt_thenReturnsItemNotInInventory() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        HttpResponse<String> response = send(account, "PUT", "/heroes/" + heroId + "/weapon", "{\"equipmentId\":\"axe\"}");
+
+        assertError(409, "ITEM_NOT_IN_INVENTORY", response);
+    }
+
+    @Test
+    void givenBowForAWarrior_whenEquippingIt_thenReturnsEquipmentNotAllowed() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+        postInventory(account, heroId, "{\"equipmentId\":\"bow\"}");
+
+        HttpResponse<String> response = send(account, "PUT", "/heroes/" + heroId + "/weapon", "{\"equipmentId\":\"bow\"}");
+
+        assertError(422, "EQUIPMENT_NOT_ALLOWED", response);
+    }
+
+    @Test
+    void givenEquippedWeapon_whenUnequippingIt_thenReturnsOkWithANullWeapon() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        HttpResponse<String> first = send(account, "DELETE", "/heroes/" + heroId + "/weapon", null);
+        HttpResponse<String> second = send(account, "DELETE", "/heroes/" + heroId + "/weapon", null);
+
+        assertEquals(200, first.statusCode());
+        assertTrue(first.body().contains("\"weapon\":null"));
+        assertEquals(200, second.statusCode());
+        assertEquals(2, HttpTestAccounts.json(second.body()).getJsonArray("inventory").size());
+    }
+
+    @Test
+    void givenEquippedArmor_whenUnequippingIt_thenReturnsOkWithANullArmor() throws Exception {
+        HttpTestAccounts.Account account = newAccount();
+        String heroId = createdId(post(account, heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        HttpResponse<String> response = send(account, "DELETE", "/heroes/" + heroId + "/armor", null);
+
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("\"armor\":null"));
+    }
+
+    @Test
+    void givenHeroOfAnotherPlayer_whenUnequipping_thenReturnsForbidden() throws Exception {
+        String heroId = createdId(post(newAccount(), heroBody(uniqueName("Thorin"), "DWARF", "WARRIOR", 15, 12, 14, 8, 10, 10)));
+
+        assertError(403, "FORBIDDEN", send(newAccount(), "DELETE", "/heroes/" + heroId + "/weapon", null));
+    }
+
+    private static HttpResponse<String> send(HttpTestAccounts.Account account, String method, String path, String body)
+            throws Exception {
+        HttpRequest.Builder builder =
+                HttpRequest.newBuilder(baseUri.resolve(path)).header("Authorization", account.authorization());
+        if (body == null) {
+            builder.method(method, HttpRequest.BodyPublishers.noBody());
+        } else {
+            builder.header("Content-Type", "application/json").method(method, HttpRequest.BodyPublishers.ofString(body));
+        }
+        return CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     private static HttpResponse<String> postInventory(HttpTestAccounts.Account account, String heroId, String body)
             throws Exception {
         HttpRequest request =
