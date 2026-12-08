@@ -5,7 +5,6 @@ import com.cegepmv.game.game.domain.GameFactory;
 import com.cegepmv.game.game.domain.GameRepository;
 import com.cegepmv.game.game.domain.HeroGateway;
 import com.cegepmv.game.game.domain.HeroGateway.HeroSnapshot;
-import com.cegepmv.game.game.domain.HitPoints;
 import com.cegepmv.game.game.domain.LobbyGateway;
 import com.cegepmv.game.game.domain.LobbyGateway.LobbyParticipant;
 import com.cegepmv.game.game.domain.LobbyGateway.StartedLobby;
@@ -43,11 +42,6 @@ public class StartGameUseCase {
 
     private Participant toParticipant(LobbyParticipant lobbyParticipant) {
         HeroSnapshot hero = heroGateway.fetchHero(lobbyParticipant.heroId());
-        return new Participant(
-                lobbyParticipant.heroId(),
-                hero.name(),
-                lobbyParticipant.playerId(),
-                hero.level(),
-                HitPoints.full(hero.maxHitPoints()));
+        return new Participant(lobbyParticipant.heroId(), hero.name(), lobbyParticipant.playerId());
     }
 }

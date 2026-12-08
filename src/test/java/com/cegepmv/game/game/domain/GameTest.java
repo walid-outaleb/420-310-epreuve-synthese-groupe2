@@ -61,12 +61,22 @@ class GameTest {
     }
 
     @Test
-    void givenHitPoints_whenCreatingFull_thenCurrentEqualsMax() {
-        assertEquals(new HitPoints(12, 12), HitPoints.full(12));
+    void givenGameInProgress_whenFinishing_thenIsFinishedWithTheWinner() {
+        Game finished = aGame().build().finish("h-2");
+
+        assertEquals(GameState.FINISHED, finished.state());
+        assertEquals("h-2", finished.winnerHeroId());
+        assertFalse(finished.isInProgress());
     }
 
     @Test
-    void givenCurrentAboveMax_whenCreatingHitPoints_thenIsRejected() {
-        assertThrows(IllegalArgumentException.class, () -> new HitPoints(13, 12));
+    void givenWinnerOutsideTheGame_whenFinishing_thenIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> aGame().build().finish("h-9"));
+    }
+
+    @Test
+    void givenHeroOfTheGame_whenAskingIfInvolved_thenTrue() {
+        assertTrue(aGame().build().involves("h-1"));
+        assertFalse(aGame().build().involves("h-9"));
     }
 }

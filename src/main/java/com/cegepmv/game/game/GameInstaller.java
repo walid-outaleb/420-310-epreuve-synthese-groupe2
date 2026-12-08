@@ -3,6 +3,8 @@ package com.cegepmv.game.game;
 import com.cegepmv.game.game.api.GameExceptionMapper;
 import com.cegepmv.game.game.api.GameResource;
 import com.cegepmv.game.game.api.LobbyGameResource;
+import com.cegepmv.game.game.application.FindActiveGameUseCase;
+import com.cegepmv.game.game.application.FinishGameUseCase;
 import com.cegepmv.game.game.application.GameOutputMapper;
 import com.cegepmv.game.game.application.GetGameUseCase;
 import com.cegepmv.game.game.application.StartGameUseCase;
@@ -25,8 +27,16 @@ public class GameInstaller {
         this.gameRepository = new InMemoryGameRepository();
     }
 
+    public FindActiveGameUseCase findActiveGameUseCase() {
+        return new FindActiveGameUseCase(gameRepository);
+    }
+
+    public FinishGameUseCase finishGameUseCase() {
+        return new FinishGameUseCase(gameRepository, lobbyGateway);
+    }
+
     public void install(ResourceConfig resourceConfig) {
-        GameOutputMapper outputMapper = new GameOutputMapper();
+        GameOutputMapper outputMapper = new GameOutputMapper(heroGateway);
         StartGameUseCase startGameUseCase =
                 new StartGameUseCase(lobbyGateway, heroGateway, new GameFactory(), gameRepository, outputMapper);
         GetGameUseCase getGameUseCase = new GetGameUseCase(gameRepository, outputMapper);

@@ -79,6 +79,10 @@ public class Lobby {
         state = LobbyState.STARTED;
     }
 
+    public void close() {
+        state = LobbyState.CLOSED;
+    }
+
     public boolean everyMemberHasSelectedHero() {
         return members.stream().allMatch(Member::hasSelectedHero);
     }

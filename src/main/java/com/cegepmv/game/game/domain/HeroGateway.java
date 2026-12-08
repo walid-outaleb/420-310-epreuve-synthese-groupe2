@@ -4,5 +4,5 @@ public interface HeroGateway {
 
     HeroSnapshot fetchHero(String heroId);
 
-    record HeroSnapshot(String name, int level, int maxHitPoints) {}
+    record HeroSnapshot(String name, int level, int currentHitPoints, int maxHitPoints) {}
 }

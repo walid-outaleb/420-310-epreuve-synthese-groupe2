@@ -22,7 +22,7 @@ public class GameBuilder {
     }
 
     public static Participant participantNumber(int number) {
-        return new Participant("h-" + number, "Hero" + number, "p-" + number, 1, HitPoints.full(10 + number));
+        return new Participant("h-" + number, "Hero" + number, "p-" + number);
     }
 
     private static List<Participant> participantList(int count) {
