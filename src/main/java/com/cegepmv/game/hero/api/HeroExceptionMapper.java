@@ -6,9 +6,13 @@ import com.cegepmv.game.hero.domain.exception.ForbiddenHeroException;
 import com.cegepmv.game.hero.domain.exception.HeroException;
 import com.cegepmv.game.hero.domain.exception.HeroNotFoundException;
 import com.cegepmv.game.hero.domain.exception.HeroOutOfCombatException;
+import com.cegepmv.game.hero.domain.exception.HeroNotInGameException;
 import com.cegepmv.game.hero.domain.exception.InvalidRequestException;
 import com.cegepmv.game.hero.domain.exception.InventoryFullException;
 import com.cegepmv.game.hero.domain.exception.ItemNotInInventoryException;
+import com.cegepmv.game.hero.domain.exception.TargetNotFoundException;
+import com.cegepmv.game.hero.domain.exception.TargetNotInSameGameException;
+import com.cegepmv.game.hero.domain.exception.TargetOutOfCombatException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
@@ -28,7 +32,11 @@ public class HeroExceptionMapper implements ExceptionMapper<HeroException> {
                     Map.entry(DuplicateHeroNameException.class, 409),
                     Map.entry(InventoryFullException.class, 409),
                     Map.entry(ItemNotInInventoryException.class, 409),
-                    Map.entry(HeroOutOfCombatException.class, 409));
+                    Map.entry(HeroOutOfCombatException.class, 409),
+                    Map.entry(TargetNotFoundException.class, 404),
+                    Map.entry(HeroNotInGameException.class, 409),
+                    Map.entry(TargetNotInSameGameException.class, 409),
+                    Map.entry(TargetOutOfCombatException.class, 409));
 
     @Override
     public Response toResponse(HeroException exception) {

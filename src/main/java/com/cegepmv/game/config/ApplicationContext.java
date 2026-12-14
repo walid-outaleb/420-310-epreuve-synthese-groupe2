@@ -10,6 +10,7 @@ import com.cegepmv.game.lobby.infrastructure.RegisteredPlayerGateway;
 import com.cegepmv.game.hero.HeroInstaller;
 import com.cegepmv.game.hero.domain.HeroRepository;
 import com.cegepmv.game.hero.infrastructure.CatalogEquipmentGateway;
+import com.cegepmv.game.hero.infrastructure.GameModuleGateway;
 import com.cegepmv.game.hero.infrastructure.InMemoryHeroRepository;
 import com.cegepmv.game.hero.infrastructure.RandomDice;
 import com.cegepmv.game.player.PlayerInstaller;
@@ -34,15 +35,19 @@ public final class ApplicationContext {
         LobbyInstaller lobbyInstaller =
                 new LobbyInstaller(new RegisteredPlayerGateway(players), new RegisteredHeroGateway(heroes));
         lobbyInstaller.install(resourceConfig);
-        new GameInstaller(
+        GameInstaller gameInstaller =
+                new GameInstaller(
                         new LobbyModuleGateway(
                                 lobbyInstaller.startLobbyUseCase(), lobbyInstaller.closeLobbyUseCase()),
-                        new HeroModuleGateway(heroes))
-                .install(resourceConfig);
+                        new HeroModuleGateway(heroes));
+        gameInstaller.install(resourceConfig);
         EquipmentInstaller equipmentInstaller = new EquipmentInstaller();
         equipmentInstaller.install(resourceConfig);
         new PlayerInstaller(players, passwords).install(resourceConfig);
-        new HeroInstaller(heroes, new CatalogEquipmentGateway(equipmentInstaller.equipmentRepository()),
+        new HeroInstaller(
+                        heroes,
+                        new CatalogEquipmentGateway(equipmentInstaller.equipmentRepository()),
+                        new GameModuleGateway(gameInstaller.findActiveGameUseCase(), gameInstaller.finishGameUseCase()),
                         new RandomDice())
                 .install(resourceConfig);
         new SessionInstaller(players, passwords, new InMemorySessionRepository()).install(resourceConfig);

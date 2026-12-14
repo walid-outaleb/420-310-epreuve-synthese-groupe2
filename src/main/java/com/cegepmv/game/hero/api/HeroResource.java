@@ -1,6 +1,9 @@
 package com.cegepmv.game.hero.api;
 
 import com.cegepmv.game.hero.application.AddToInventoryCommand;
+import com.cegepmv.game.hero.application.AttackCommand;
+import com.cegepmv.game.hero.application.AttackOutput;
+import com.cegepmv.game.hero.application.AttackUseCase;
 import com.cegepmv.game.hero.application.AddToInventoryUseCase;
 import com.cegepmv.game.hero.application.CreateHeroUseCase;
 import com.cegepmv.game.hero.application.EquipCommand;
@@ -41,6 +44,7 @@ public class HeroResource {
     private final AddToInventoryUseCase addToInventoryUseCase;
     private final EquipmentSlotsUseCase equipmentSlotsUseCase;
     private final UseItemUseCase useItemUseCase;
+    private final AttackUseCase attackUseCase;
 
     public HeroResource(
             CreateHeroUseCase createHeroUseCase,
@@ -48,13 +52,15 @@ public class HeroResource {
             GetHeroUseCase getHeroUseCase,
             AddToInventoryUseCase addToInventoryUseCase,
             EquipmentSlotsUseCase equipmentSlotsUseCase,
-            UseItemUseCase useItemUseCase) {
+            UseItemUseCase useItemUseCase,
+            AttackUseCase attackUseCase) {
         this.createHeroUseCase = createHeroUseCase;
         this.listHeroesUseCase = listHeroesUseCase;
         this.getHeroUseCase = getHeroUseCase;
         this.addToInventoryUseCase = addToInventoryUseCase;
         this.equipmentSlotsUseCase = equipmentSlotsUseCase;
         this.useItemUseCase = useItemUseCase;
+        this.attackUseCase = attackUseCase;
     }
 
     @POST
@@ -151,6 +157,19 @@ public class HeroResource {
                 useItemUseCase.execute(new UseItemCommand(heroId, playerId, HeroRequests.equipmentId(body)));
 
         return Response.ok(ItemUseResponse.from(output)).build();
+    }
+
+    @POST
+    @Path("/{heroId}/attacks")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response attack(
+            @PathParam("heroId") String heroId, String body, @Context SecurityContext securityContext) {
+        String playerId = PlayerAccess.requireAuthenticated(securityContext).toString();
+
+        AttackOutput output =
+                attackUseCase.execute(new AttackCommand(heroId, playerId, HeroRequests.targetHeroId(body)));
+
+        return Response.ok(AttackResponse.from(output)).build();
     }
 
     @GET

@@ -29,6 +29,10 @@ public final class Inventory {
         items.stream().filter(item -> item.id().equals(itemId)).findFirst().ifPresent(items::remove);
     }
 
+    public boolean isFull() {
+        return items.size() >= MAXIMUM_ITEMS;
+    }
+
     public boolean contains(String itemId) {
         return items.stream().anyMatch(item -> item.id().equals(itemId));
     }

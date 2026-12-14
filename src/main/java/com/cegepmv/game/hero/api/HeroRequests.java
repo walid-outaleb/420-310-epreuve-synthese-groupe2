@@ -37,6 +37,10 @@ final class HeroRequests {
         return requiredString(readObject(body), "equipmentId");
     }
 
+    static String targetHeroId(String body) {
+        return requiredString(readObject(body), "targetHeroId");
+    }
+
     private static JsonObject readObject(String body) {
         if (body == null || body.isBlank()) {
             throw new InvalidRequestException("Le corps JSON est requis.");
