@@ -6,6 +6,7 @@
 @lobbyId = 00000000-0000-0000-0000-000000000000
 @heroId = 00000000-0000-0000-0000-000000000000
 @gameId = 00000000-0000-0000-0000-000000000000
+@targetHeroId = 00000000-0000-0000-0000-000000000000
 
 ### Lobbys — démarrer le serveur (Main.java), puis cliquer sur ▶ à côté d'une requête.
 ### Créer deux comptes et se connecter (J1/J2) avant les requêtes protégées. Renseigner les variables ci-dessus.
@@ -369,3 +370,35 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"equipmentId": "healing-potion"}
+
+### H9 ✅ Attaquer un autre héros de sa partie (heroId = attaquant, targetHeroId = cible) — attendu : 200 + rapport d'attaque
+POST http://localhost:8080/heroes/{{heroId}}/attacks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"targetHeroId": "{{targetHeroId}}"}
+
+### H9 ❌ Le héros s'attaque lui-même — attendu : 422 INVALID_TARGET
+POST http://localhost:8080/heroes/{{heroId}}/attacks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"targetHeroId": "{{heroId}}"}
+
+### H9 ❌ Cible inexistante — attendu : 404 TARGET_NOT_FOUND
+POST http://localhost:8080/heroes/{{heroId}}/attacks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"targetHeroId": "00000000-0000-0000-0000-000000000000"}
+
+### H9 ❌ Héros dans aucune partie en cours (ou partie terminée) — attendu : 409 HERO_NOT_IN_GAME
+POST http://localhost:8080/heroes/{{heroId}}/attacks
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"targetHeroId": "{{targetHeroId}}"}
+
+### P2 ✅ Après la dernière élimination — attendu : state FINISHED, winnerHeroId rempli, tous les héros à leurs PV maximum
+GET http://localhost:8080/games/{{gameId}}
+Authorization: Bearer {{token}}

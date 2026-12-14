@@ -14,6 +14,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.glassfish.grizzly.http.server.HttpServer;
@@ -234,6 +235,172 @@ class GameHttpTest {
 
         assertEquals(409, response.statusCode());
         assertTrue(response.body().contains("\"error\":\"HERO_IN_GAME\""));
+    }
+
+    @Test
+    void givenReadyGame_whenAttacking_thenReturnsTheAttackReport() throws Exception {
+        String hostId = newPlayerId();
+        String guestId = newPlayerId();
+        JsonObject game = HttpTestAccounts.json(startGame(readyLobby(hostId, guestId), hostId).body());
+        String hostHero = game.getJsonArray("heroes").getJsonObject(0).getString("id");
+        String guestHero = game.getJsonArray("heroes").getJsonObject(1).getString("id");
+
+        HttpResponse<String> response = attack(hostId, hostHero, guestHero);
+
+        assertEquals(200, response.statusCode());
+        JsonObject attack = HttpTestAccounts.json(response.body());
+        assertEquals(hostHero, attack.getString("attackerId"));
+        assertEquals(guestHero, attack.getString("targetId"));
+        assertTrue(attack.getInt("roll") >= 1 && attack.getInt("roll") <= 20);
+        assertTrue(List.of("HIT", "MISS", "CRITICAL_HIT", "CRITICAL_MISS").contains(attack.getString("outcome")));
+        assertEquals(16, attack.getInt("targetArmorClass"));
+        assertTrue(response.body().contains("\"itemGained\":") && response.body().contains("\"targetHitPoints\":{"));
+        if (!attack.getBoolean("targetDefeated")) {
+            assertTrue(response.body().contains("\"itemGained\":null"));
+            assertEquals(0, attack.getInt("experienceGained"));
+            assertEquals("IN_PROGRESS", attack.getString("gameState"));
+        }
+    }
+
+    @Test
+    void givenReadyGame_whenOneHeroDefeatsTheOther_thenTheGameEndsAndTheHeroesAreFreedAndRestored() throws Exception {
+        String hostId = newPlayerId();
+        String guestId = newPlayerId();
+        String lobbyId = readyLobby(hostId, guestId);
+        JsonObject game = HttpTestAccounts.json(startGame(lobbyId, hostId).body());
+        String gameId = game.getString("id");
+        String hostHero = game.getJsonArray("heroes").getJsonObject(0).getString("id");
+        String guestHero = game.getJsonArray("heroes").getJsonObject(1).getString("id");
+
+        JsonObject last = null;
+        for (int attempt = 0; attempt < 600; attempt++) {
+            last = HttpTestAccounts.json(attack(hostId, hostHero, guestHero).body());
+            if (last.getBoolean("targetDefeated")) {
+                break;
+            }
+        }
+
+        assertTrue(last.getBoolean("targetDefeated"));
+        assertEquals(0, last.getJsonObject("targetHitPoints").getInt("current"));
+        assertEquals(300, last.getInt("experienceGained"));
+        assertEquals("healing-potion", last.getJsonObject("itemGained").getString("id"));
+        assertEquals("FINISHED", last.getString("gameState"));
+
+        JsonObject finished = HttpTestAccounts.json(getGame(gameId, guestId).body());
+        assertEquals("FINISHED", finished.getString("state"));
+        assertEquals(hostHero, finished.getString("winnerHeroId"));
+        for (int index = 0; index < 2; index++) {
+            JsonObject hero = finished.getJsonArray("heroes").getJsonObject(index);
+            assertEquals(hero.getJsonObject("hitPoints").getInt("max"), hero.getJsonObject("hitPoints").getInt("current"));
+        }
+        assertEquals(2, finished.getJsonArray("heroes").getJsonObject(0).getInt("level"));
+
+        JsonObject winnerSheet = HttpTestAccounts.json(get(baseUri.resolve("/heroes/" + hostHero), hostId).body());
+        assertEquals(300, winnerSheet.getInt("experience"));
+        assertEquals(3, winnerSheet.getJsonArray("inventory").size());
+
+        assertEquals(409, attack(hostId, hostHero, guestHero).statusCode());
+        String freshLobby = lobbyIdOf(createLobby(hostId));
+        assertEquals(200, selectHero(freshLobby, hostId, hostHero).statusCode());
+    }
+
+    @Test
+    void givenHeroAttackingHimself_whenAttacking_thenReturnsInvalidTarget() throws Exception {
+        String hostId = newPlayerId();
+        String guestId = newPlayerId();
+        JsonObject game = HttpTestAccounts.json(startGame(readyLobby(hostId, guestId), hostId).body());
+        String hostHero = game.getJsonArray("heroes").getJsonObject(0).getString("id");
+
+        HttpResponse<String> response = attack(hostId, hostHero, hostHero);
+
+        assertEquals(422, response.statusCode());
+        assertTrue(response.body().contains("\"error\":\"INVALID_TARGET\""));
+    }
+
+    @Test
+    void givenUnknownTarget_whenAttacking_thenReturnsTargetNotFound() throws Exception {
+        String hostId = newPlayerId();
+        String guestId = newPlayerId();
+        JsonObject game = HttpTestAccounts.json(startGame(readyLobby(hostId, guestId), hostId).body());
+        String hostHero = game.getJsonArray("heroes").getJsonObject(0).getString("id");
+
+        HttpResponse<String> response = attack(hostId, hostHero, UUID.randomUUID().toString());
+
+        assertEquals(404, response.statusCode());
+        assertTrue(response.body().contains("\"error\":\"TARGET_NOT_FOUND\""));
+    }
+
+    @Test
+    void givenHeroOfAnotherPlayer_whenAttackingWithIt_thenReturnsForbidden() throws Exception {
+        String hostId = newPlayerId();
+        String guestId = newPlayerId();
+        JsonObject game = HttpTestAccounts.json(startGame(readyLobby(hostId, guestId), hostId).body());
+        String hostHero = game.getJsonArray("heroes").getJsonObject(0).getString("id");
+        String guestHero = game.getJsonArray("heroes").getJsonObject(1).getString("id");
+
+        HttpResponse<String> response = attack(guestId, hostHero, guestHero);
+
+        assertEquals(403, response.statusCode());
+        assertTrue(response.body().contains("\"error\":\"FORBIDDEN\""));
+    }
+
+    @Test
+    void givenHeroInNoGame_whenAttacking_thenReturnsHeroNotInGame() throws Exception {
+        String playerId = newPlayerId();
+        String otherId = newPlayerId();
+        String loner = createHero(playerId, "Loner");
+        String other = createHero(otherId, "Other");
+
+        HttpResponse<String> response = attack(playerId, loner, other);
+
+        assertEquals(409, response.statusCode());
+        assertTrue(response.body().contains("\"error\":\"HERO_NOT_IN_GAME\""));
+    }
+
+    @Test
+    void givenTargetInAnotherGame_whenAttacking_thenReturnsTargetNotInSameGame() throws Exception {
+        String hostId = newPlayerId();
+        String guestId = newPlayerId();
+        JsonObject first = HttpTestAccounts.json(startGame(readyLobby(hostId, guestId), hostId).body());
+        String otherHostId = newPlayerId();
+        String otherGuestId = newPlayerId();
+        JsonObject second = HttpTestAccounts.json(startGame(readyLobby(otherHostId, otherGuestId), otherHostId).body());
+        String hostHero = first.getJsonArray("heroes").getJsonObject(0).getString("id");
+        String strangerHero = second.getJsonArray("heroes").getJsonObject(0).getString("id");
+
+        HttpResponse<String> response = attack(hostId, hostHero, strangerHero);
+
+        assertEquals(409, response.statusCode());
+        assertTrue(response.body().contains("\"error\":\"TARGET_NOT_IN_SAME_GAME\""));
+    }
+
+    @Test
+    void givenMissingTarget_whenAttacking_thenReturnsInvalidRequest() throws Exception {
+        String hostId = newPlayerId();
+        String guestId = newPlayerId();
+        JsonObject game = HttpTestAccounts.json(startGame(readyLobby(hostId, guestId), hostId).body());
+        String hostHero = game.getJsonArray("heroes").getJsonObject(0).getString("id");
+        HttpRequest request =
+                HttpRequest.newBuilder(baseUri.resolve("/heroes/" + hostHero + "/attacks"))
+                        .header("Authorization", ACCOUNTS.get(hostId).authorization())
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                        .build();
+
+        HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(400, response.statusCode());
+        assertTrue(response.body().contains("\"error\":\"INVALID_REQUEST\""));
+    }
+
+    private static HttpResponse<String> attack(String playerId, String heroId, String targetHeroId) throws Exception {
+        HttpRequest request =
+                HttpRequest.newBuilder(baseUri.resolve("/heroes/" + heroId + "/attacks"))
+                        .header("Authorization", ACCOUNTS.get(playerId).authorization())
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"targetHeroId\":\"" + targetHeroId + "\"}"))
+                        .build();
+        return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private static String readyLobby(String hostId, String guestId) throws Exception {

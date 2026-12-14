@@ -203,6 +203,25 @@ avec un minimum de 1 PV. La fiche et la liste utilisent les valeurs courantes.
 Il n'existe aucune route publique permettant d'attribuer de l'expérience.
 Le raccordement de cette règle à H9 et la synchronisation avec P2 restent à réaliser.
 
+**10 quinquies. Attaquer un héros (H9) et fin de partie (P2)**
+
+`POST /heroes/{heroId}/attacks` avec `{"targetHeroId": "..."}` ; `heroId` est l'attaquant et il appartient au joueur connecté.
+C'est chacun pour soi : il n'y a pas de tour, et tout autre héros de la même partie en cours est une cible valide.
+
+- Jet d'attaque = `1d20` + modificateur de la caractéristique de l'arme + 2 (maîtrise, fixe à tous les niveaux). Sans arme : poings, `1d4` + modificateur de Force.
+- Classe d'armure de la cible : 10 + modificateur de Dextérité sans armure, 11 + ce modificateur avec le cuir, 16 avec les mailles.
+- L'attaque touche si le jet total est supérieur ou égal à la classe d'armure. Un 1 rate toujours (`CRITICAL_MISS`), un 20 touche toujours (`CRITICAL_HIT`, nombre de dés doublé, pas le bonus).
+- Dégâts : dé de l'arme + même modificateur (jamais négatifs). Les points de vie de la cible ne descendent pas sous 0 ; à 0 elle est éliminée.
+- Une élimination donne 300 points d'expérience (H4) et une potion de soin dans l'inventaire de l'attaquant, perdue si l'inventaire contient déjà 10 objets.
+- Quand il ne reste qu'un héros debout, la partie passe à `FINISHED`, ce héros est le gagnant, tous les héros de la partie récupèrent tous leurs points de vie (ils gardent expérience et niveau), le lobby est fermé et les héros peuvent être sélectionnés dans un autre lobby. Plus aucune attaque n'est possible dans une partie terminée.
+- Les dés passent par le port `Dice` ; `GET /games/{gameId}` lit toujours le niveau et les points de vie actuels des héros.
+
+Réponse `200 OK` : `attackerId`, `targetId`, `roll`, `attackTotal`, `targetArmorClass`, `outcome` (`HIT`, `MISS`, `CRITICAL_HIT`, `CRITICAL_MISS`), `damage` (0 si raté), `targetHitPoints {current, max}` (au moment de l'attaque), `targetDefeated`, `experienceGained`, `itemGained` (`{id, name}` ou `null`) et `gameState` (`IN_PROGRESS` ou `FINISHED`).
+
+Erreurs : `400 INVALID_REQUEST`, `403 FORBIDDEN`, `404 HERO_NOT_FOUND`, `404 TARGET_NOT_FOUND`,
+`409 HERO_NOT_IN_GAME`, `409 TARGET_NOT_IN_SAME_GAME`, `409 HERO_OUT_OF_COMBAT` (attaquant à 0 PV),
+`409 TARGET_OUT_OF_COMBAT` (cible à 0 PV), `422 INVALID_TARGET` (le héros s'attaque lui-même).
+
 **11. Héros et lobbys**
 
 Le module `lobby` accède aux héros par le port `HeroGateway` (adaptateur `RegisteredHeroGateway`)

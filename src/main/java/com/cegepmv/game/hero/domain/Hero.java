@@ -14,6 +14,9 @@ public class Hero {
     private static final int STARTING_LEVEL = 1;
     private static final int STARTING_EXPERIENCE = 0;
     private static final int EXPERIENCE_PER_ELIMINATION = 300;
+    private static final int PROFICIENCY_BONUS = 2;
+    private static final int ATTACK_DIE_SIDES = 20;
+    private static final int CRITICAL_MISS_ROLL = 1;
     private static final int[] LEVEL_THRESHOLDS = {0, 300, 900, 2700, 6500};
 
     private final UUID id;
@@ -127,6 +130,49 @@ public class Hero {
             level++;
         }
         return EXPERIENCE_PER_ELIMINATION;
+    }
+
+    public int abilityModifier(AttackAbility ability) {
+        int score =
+                switch (ability) {
+                    case STRENGTH -> abilities.strength();
+                    case DEXTERITY -> abilities.dexterity();
+                };
+        return AbilityScores.modifier(score);
+    }
+
+    public int armorClass(ArmorProfile armor) {
+        int dexterityBonus = armor.addsDexterity() ? abilityModifier(AttackAbility.DEXTERITY) : 0;
+        return armor.baseArmorClass() + dexterityBonus;
+    }
+
+    public AttackResult attack(WeaponProfile weapon, int targetArmorClass, Dice dice) {
+        int roll = dice.roll(1, ATTACK_DIE_SIDES);
+        int modifier = abilityModifier(weapon.ability());
+        int attackTotal = roll + modifier + PROFICIENCY_BONUS;
+        if (roll == CRITICAL_MISS_ROLL) {
+            return new AttackResult(roll, attackTotal, AttackOutcome.CRITICAL_MISS, 0);
+        }
+        boolean critical = roll == ATTACK_DIE_SIDES;
+        if (!critical && attackTotal < targetArmorClass) {
+            return new AttackResult(roll, attackTotal, AttackOutcome.MISS, 0);
+        }
+        int diceCount = critical ? weapon.diceCount() * 2 : weapon.diceCount();
+        int damage = Math.max(0, dice.roll(diceCount, weapon.diceSides()) + modifier);
+        AttackOutcome outcome = critical ? AttackOutcome.CRITICAL_HIT : AttackOutcome.HIT;
+        return new AttackResult(roll, attackTotal, outcome, damage);
+    }
+
+    public boolean receiveItem(ItemRef item) {
+        if (inventory.isFull()) {
+            return false;
+        }
+        inventory.add(item);
+        return true;
+    }
+
+    public void recoverAllHitPoints() {
+        hitPoints = HitPoints.full(hitPoints.max());
     }
 
     public boolean belongsTo(UUID candidatePlayerId) {
