@@ -201,9 +201,9 @@ et actuels augmentent ensemble, selon la classe et la Constitution finale,
 avec un minimum de 1 PV. La fiche et la liste utilisent les valeurs courantes.
 
 Il n'existe aucune route publique permettant d'attribuer de l'expérience.
-Le raccordement de cette règle à H9 et la synchronisation avec P2 restent à réaliser.
+Cette règle est raccordée à H9 : `AttackUseCase` attribue l'expérience à chaque élimination (section 10 sexies).
 
-**10 quinquies. Attaquer un héros (H9) et fin de partie (P2)**
+**10 sexies. Attaquer un héros (H9) et fin de partie (P2)**
 
 `POST /heroes/{heroId}/attacks` avec `{"targetHeroId": "..."}` ; `heroId` est l'attaquant et il appartient au joueur connecté.
 C'est chacun pour soi : il n'y a pas de tour, et tout autre héros de la même partie en cours est une cible valide.
@@ -357,6 +357,8 @@ Stories livrées dans `main`, avec leur route ou leur module. Les routes protég
 | H10 | Ajouter à l'inventaire | `POST /heroes/{heroId}/inventory` |
 | E1 | Catalogue d'équipement | `GET /equipment`, module `equipment` |
 | E2 | Fiche d'un équipement | `GET /equipment/{equipmentId}` |
+| P1 | Lancer une partie | `POST /lobbies/{lobbyId}/game`, `game/api/LobbyGameResource.java`, `StartGameUseCase` |
 | P2 | Fin de partie | `FinishGameUseCase`, déclenché par `AttackUseCase` au dernier héros debout |
+| P3 | Au moins deux joueurs pour lancer une partie | `POST /lobbies/{lobbyId}/game` (`game/api/LobbyGameResource.java`, `StartGameUseCase`), erreur `NOT_ENOUGH_PLAYERS` |
 
 Démarrage : `mvn exec:java` (port 8080, ou la variable d'environnement `PORT`). Tests : `mvn clean test`.
