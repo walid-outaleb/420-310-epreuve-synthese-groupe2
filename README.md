@@ -330,3 +330,33 @@ et la représentation du lobby à jour.
 Le module `equipment` fournit un catalogue fixe de neuf objets du jeu, enregistré en mémoire. `GET /equipment` retourne le catalogue et `GET /equipment/{equipmentId}` retourne la fiche de l'objet. Les deux routes nécessitent un jeton Bearer. Un objet inconnu retourne `404 EQUIPMENT_NOT_FOUND`; sans jeton valide, `401 NOT_AUTHENTICATED`. Le catalogue n'est pas modifiable par les joueurs.
 
 Les exemples de requêtes figurent dans `requests.http`. Les autres fonctionnalités des héros seront adaptées au catalogue dans les lots suivants.
+
+**17. Remise**
+
+Stories livrées dans `main`, avec leur route ou leur module. Les routes protégées exigent un jeton Bearer obtenu avec `POST /sessions`.
+
+| Story | Fonctionnalité | Route ou module |
+|---|---|---|
+| J1 | Créer un compte joueur | `POST /players`, module `player` |
+| J2 | Se connecter | `POST /sessions`, module `session` |
+| J3 | Consulter son profil | `GET /players/{id}`, module `player` |
+| L1 | Créer un lobby | `POST /lobbies`, module `lobby` |
+| L2 | Lister et consulter les lobbys | `GET /lobbies`, `GET /lobbies/{lobbyId}` |
+| L3 | Rejoindre un lobby | `POST /lobbies/{lobbyId}/players` |
+| L4 | Quitter un lobby | `DELETE /lobbies/{lobbyId}` |
+| L5 | Sélectionner un héros | `PUT /lobbies/{lobbyId}/players/{playerId}/hero` |
+| L6 | Lancer la partie et la consulter | `POST /lobbies/{lobbyId}/game`, `GET /games/{gameId}`, module `game` |
+| H1 | Créer un héros | `POST /heroes`, module `hero` |
+| H2 | Lister ses héros | `GET /heroes` |
+| H3 | Consulter un héros | `GET /heroes/{heroId}` |
+| H4 | Expérience et progression | 300 XP par élimination, attribués par `AttackUseCase` (aucune route dédiée) |
+| H6 | Utiliser une potion | `POST /heroes/{heroId}/item-uses` |
+| H7 | Équiper une arme ou une armure | `PUT /heroes/{heroId}/weapon`, `PUT /heroes/{heroId}/armor` |
+| H8 | Retirer une arme ou une armure | `DELETE /heroes/{heroId}/weapon`, `DELETE /heroes/{heroId}/armor` |
+| H9 | Attaquer un héros | `POST /heroes/{heroId}/attacks`, `AttackUseCase` |
+| H10 | Ajouter à l'inventaire | `POST /heroes/{heroId}/inventory` |
+| E1 | Catalogue d'équipement | `GET /equipment`, module `equipment` |
+| E2 | Fiche d'un équipement | `GET /equipment/{equipmentId}` |
+| P2 | Fin de partie | `FinishGameUseCase`, déclenché par `AttackUseCase` au dernier héros debout |
+
+Démarrage : `mvn exec:java` (port 8080, ou la variable d'environnement `PORT`). Tests : `mvn clean test`.
